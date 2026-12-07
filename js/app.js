@@ -2,6 +2,8 @@ import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2
 import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js';
 import { buildCommands, chunkMultiline, rollDice } from './avrae.js';
 import { rulesStatic, rulesFromData, campaign, npcNames, TIERS } from './screen.js';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js';
+import { regionPool, generate } from './random.js';
 
 {
 const $ = s => document.querySelector(s);
@@ -30,6 +32,7 @@ function show(v) {
   if (history.replaceState) history.replaceState(null, '', '#' + v);
   if (!opened.has(v)) { opened.add(v); if (v === 'rules') loadRules(); if (v === 'camp') $('#campBox').innerHTML = campaign(); }
   if (v === 'init') renderTrk();
+  if (v === 'rand') renderRandPanel();
 }
 $$('.tabs button').forEach(b => b.onclick = () => show(b.dataset.v));
 document.addEventListener('click', e => {
@@ -68,7 +71,7 @@ async function loadSelected() {
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
   status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
-  renderList(); renderEnc();
+  renderList(); renderEnc(); renderRandPanel();
 }
 
 /* ---------- แหล่งข้อมูล ---------- */
@@ -99,6 +102,11 @@ $('#party').addEventListener('input', e => { const t = e.target; if (t.dataset.p
 $('#party').addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (!b) return; state.party.splice(+b.dataset.prm, 1); save(); renderParty(); });
 $('#addParty').onclick = () => { state.party.push({ count: 1, level: state.party.at(-1)?.level || 1 }); save(); renderParty(); };
 
+function partyInfo() {
+  const bud = [0, 0, 0]; let chars = 0, maxLv = 0;
+  for (const p of state.party) { const b = BUDGET[p.level]; for (let i = 0; i < 3; i++) bud[i] += b[i] * p.count; chars += p.count; maxLv = Math.max(maxLv, p.level); }
+  return { bud, chars, maxLv };
+}
 function calc() {
   const bud = [0, 0, 0]; let chars = 0, maxLv = 0;
   for (const p of state.party) { const b = BUDGET[p.level]; for (let i = 0; i < 3; i++) bud[i] += b[i] * p.count; chars += p.count; maxLv = Math.max(maxLv, p.level); }
@@ -240,6 +248,83 @@ $('#savedEnc').onchange = e => {
   lastLoaded = v; state.party = structuredClone(s.party); state.enc = structuredClone(s.enc); $('#encName').value = v; save(); renderParty(); renderEnc();
 };
 
+
+/* ---------- สุ่ม Encounter ---------- */
+const regCfg = () => { const o = ls.get('regions', {}); return REGIONS.map(r => ({ ...r, env: o[r.id] || r.env })); };
+const rState = { types: ls.get('rtypes', {}), last: null };
+function fillRegionSelect() {
+  const cur = $('#rRegion').value || ls.get('rregion', 'automarath');
+  const groups = [...new Set(REGIONS.map(r => r.group))];
+  $('#rRegion').innerHTML = groups.map(g => `<optgroup label="${esc(g === 'Ruunkai' ? 'Novia · สมาพันธ์ Ruunkai' : g)}">${REGIONS.filter(r => r.group === g).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
+  $('#rRegion').value = cur;
+}
+function rOpts() {
+  const t = rState.types;
+  return { include: Object.keys(t).filter(k => t[k] === 1), exclude: Object.keys(t).filter(k => t[k] === 2), officialOnly: $('#rOfficial').checked };
+}
+function renderRandPanel() {
+  if (!$('#rRegion').options.length) fillRegionSelect();
+  const reg = regCfg().find(r => r.id === $('#rRegion').value) || regCfg()[0];
+  const pool = regionPool(B.list, reg, rOpts());
+  const { bud, chars, maxLv } = partyInfo();
+  $('#rPool').textContent = `ภูมิประเทศ: ${reg.env.map(e => ENV_TH[e] || e).join(', ')} · มอนในถิ่นนี้ ${fmt(pool.length)} ตัว`;
+  $('#rParty').innerHTML = `ปาร์ตี้ ${chars} Character (Level สูงสุด ${maxLv}) · งบ Low ${fmt(bud[0])} / Moderate ${fmt(bud[1])} / High ${fmt(bud[2])} XP<br>แก้ปาร์ตี้ได้ที่หน้า Encounter Builder`;
+  const types = [...new Set(regionPool(B.list, reg, { officialOnly: $('#rOfficial').checked }).map(baseType).filter(Boolean))].sort();
+  $('#rTypes').innerHTML = types.map(t => `<button class="chip ${rState.types[t] === 1 ? 'on' : rState.types[t] === 2 ? 'off' : ''}" data-rt="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="muted">—</span>';
+}
+$('#rRegion').onchange = () => { ls.set('rregion', $('#rRegion').value); renderRandPanel(); };
+$('#rOfficial').onchange = renderRandPanel;
+$('#rTypes').addEventListener('click', e => { const b = e.target.closest('[data-rt]'); if (!b) return; const t = b.dataset.rt; rState.types[t] = ((rState.types[t] || 0) + 1) % 3; if (!rState.types[t]) delete rState.types[t]; ls.set('rtypes', rState.types); renderRandPanel(); });
+const pickOne = a => a[Math.floor(Math.random() * a.length)];
+function rollScene(reg) { return { situation: pickOne(SITUATIONS), time: pickOne(TIMES), weather: pickOne(WEATHER[reg.climate] || WEATHER.temperate) }; }
+$('#rGo').onclick = () => {
+  const reg = regCfg().find(r => r.id === $('#rRegion').value);
+  const diff = +$('#rDiff').value;
+  const { bud, chars, maxLv } = partyInfo();
+  const pool = regionPool(B.list, reg, rOpts());
+  const res = pool.length ? generate(pool, reg, { budget: bud, diff, chars, maxLv }) : null;
+  rState.last = res ? { reg, diff, res, scene: rollScene(reg) } : null;
+  renderRandOut(reg);
+};
+function renderRandOut(reg) {
+  const L = rState.last;
+  if (!L) { $('#rOut').innerHTML = '<h2>ผลสุ่ม</h2><p class="warn">ไม่มีมอนที่เข้าเงื่อนไข ลองปลดตัวกรองประเภท เพิ่มภูมิประเทศในตั้งค่าถิ่น หรือเปิด Homebrew เพิ่มที่หน้าแหล่งข้อมูล</p>'; return; }
+  const { res, scene, diff } = L; const names = ['Low', 'Moderate', 'High'];
+  const { bud } = partyInfo();
+  $('#rOut').innerHTML = `<h2>${esc(L.reg.name)}</h2><p class="muted">${esc(L.reg.hook)}</p>
+    <dl class="scene"><dt>สถานการณ์</dt><dd>${esc(scene.situation)} <button data-rs="situation" title="สุ่มใหม่">🎲</button></dd>
+    <dt>เวลา</dt><dd>${esc(scene.time)} <button data-rs="time" title="สุ่มใหม่">🎲</button></dd>
+    <dt>อากาศ</dt><dd>${esc(scene.weather)} <button data-rs="weather" title="สุ่มใหม่">🎲</button></dd></dl>
+    <p class="muted">ผลของอากาศเป็นข้อเสนอให้ DM เลือกใช้ ไม่ใช่กฎบังคับ</p>
+    <div>${res.groups.map(g => `<div class="mrow"><div><span class="n" data-sb="${esc(keyOf(g.m))}">${g.count}× ${esc(g.m.name)}</span><div class="s">${esc(typeOf(g.m))} · ${esc(srcName[g.m._from] || g.m.source)}</div></div><div class="s" style="text-align:right">CR ${esc(crStr(g.m))}<br>${fmt(xpOf(g.m) * g.count)} XP</div><span></span></div>`).join('')}</div>
+    <p><b>${fmt(res.total)} XP</b> / งบ ${names[diff]} ${fmt(bud[diff])} XP ${res.inRange ? '' : '<span class="warn">· หามอนให้ลงช่วงนี้พอดีไม่ได้ ใช้ผลที่ใกล้ที่สุด</span>'}</p>
+    <div class="row"><button id="rUse" class="pri">ใช้ Encounter นี้ → คำสั่ง Avrae</button><button id="rAgain">สุ่มมอนใหม่</button></div>`;
+}
+$('#rOut').addEventListener('click', e => {
+  const L = rState.last; if (!L) return;
+  const rs = e.target.closest('[data-rs]');
+  if (rs) { const k = rs.dataset.rs; L.scene[k] = rollScene(L.reg)[k]; renderRandOut(); return; }
+  if (e.target.id === 'rAgain') { $('#rGo').click(); return; }
+  if (e.target.id === 'rUse') {
+    state.enc = L.res.groups.map(g => ({ key: keyOf(g.m), count: g.count, name: '', hidden: true, roll: false, hp: [] }));
+    $('#encName').value = `${L.reg.name.split(' (')[0]} · ${L.scene.time}`;
+    save(); renderEnc(); show('enc');
+  }
+});
+function renderRegionCfg() {
+  const cfg = regCfg();
+  $('#rCfg').innerHTML = cfg.map(r => `<div class="rgrp"><b>${esc(r.name)}</b> <span class="muted">${esc(r.group)} · มอน ${fmt(regionPool(B.list, r).length)} ตัว</span>
+    <div class="chips" style="margin-top:6px">${ENVS.map(e => `<button class="chip env ${r.env.includes(e) ? 'on' : ''}" data-reg="${r.id}" data-env="${esc(e)}">${esc(ENV_TH[e] || e)}</button>`).join('')}</div></div>`).join('');
+}
+$('#rCfgBox').addEventListener('toggle', () => { if ($('#rCfgBox').open) renderRegionCfg(); });
+$('#rCfg').addEventListener('click', e => {
+  const b = e.target.closest('[data-env]'); if (!b) return;
+  const o = ls.get('regions', {}); const base = regCfg().find(r => r.id === b.dataset.reg);
+  const env = new Set(base.env); env.has(b.dataset.env) ? env.delete(b.dataset.env) : env.add(b.dataset.env);
+  o[b.dataset.reg] = [...env]; ls.set('regions', o); renderRegionCfg(); renderRandPanel();
+});
+$('#rReset').onclick = () => { ls.set('regions', {}); renderRegionCfg(); renderRandPanel(); };
+
 /* ---------- Initiative tracker ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
 $('#toTracker').onclick = () => {
@@ -371,6 +456,6 @@ $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll'
 /* ---------- เริ่ม ---------- */
 renderParty(); renderEnc(); renderTrk();
 const start = (location.hash || '#enc').slice(1);
-show(['enc', 'init', 'rules', 'camp', 'find', 'src'].includes(start) ? start : 'enc');
+show(['enc', 'rand', 'init', 'rules', 'camp', 'find', 'src'].includes(start) ? start : 'enc');
 boot();
 }

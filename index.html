@@ -14,6 +14,7 @@
   <div id="status">กำลังเตรียมข้อมูล…</div>
   <nav class="tabs" role="tablist">
     <button role="tab" data-v="enc" aria-selected="true">⚔ Encounter Builder</button>
+    <button role="tab" data-v="rand">🎲 สุ่ม Encounter</button>
     <button role="tab" data-v="init">Initiative</button>
     <button role="tab" data-v="rules">กฎด่วน 2024</button>
     <button role="tab" data-v="camp">กฎแคมเปญ</button>
@@ -98,6 +99,36 @@ dialog::backdrop{background:#0008}
 @media(max-width:500px){.sb .ab{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <dialog id="dlg"><div class="sb" id="sb"></div><div class="row" style="padding:0 20px 16px;justify-content:flex-end"><button id="dlgAdd" class="pri">+ เพิ่มใน Encounter</button><button id="dlgClose">ปิด</button></div></dialog>
+
+
+<!-- ===== สุ่ม Encounter ===== -->
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:4px}
+.chip{font-size:13px;border:1px solid var(--line);border-radius:99px;padding:2px 10px;min-height:30px;background:var(--panel)}
+.chip.on{border-color:var(--ok);color:var(--ok);font-weight:600}.chip.off{border-color:var(--bad);color:var(--bad);text-decoration:line-through}
+.chip.env.on{background:color-mix(in srgb,var(--cu) 14%,transparent);border-color:var(--cu);color:var(--cu);text-decoration:none}
+.scene{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0}.scene dt{color:var(--mute);font-size:14px}.scene dd{margin:0}
+.rgrp{padding:8px 0;border-bottom:1px solid var(--line)}
+</style>
+<section class="view" id="v-rand">
+  <div class="grid3" style="grid-template-columns:minmax(0,340px) minmax(0,1fr)">
+    <div class="card stack">
+      <h2>สุ่ม Encounter</h2>
+      <label>ถิ่น<br><select id="rRegion" style="width:100%"></select></label>
+      <div class="muted" id="rPool"></div>
+      <label>ความยาก<br><select id="rDiff" style="width:100%"><option value="0">Low</option><option value="1" selected>Moderate</option><option value="2">High</option></select></label>
+      <div class="muted" id="rParty"></div>
+      <div><b>ประเภทมอน</b> <span class="muted">กด 1 ครั้ง = เอาเฉพาะ, 2 ครั้ง = ไม่เอา</span><div class="chips" id="rTypes" style="margin-top:6px"></div></div>
+      <label class="row"><input type="checkbox" id="rOfficial"> เฉพาะมอนจากเล่มทางการ</label>
+      <button id="rGo" class="pri">🎲 สุ่ม</button>
+    </div>
+    <div class="card stack" id="rOut"><p class="muted">เลือกถิ่นแล้วกดสุ่ม ระบบจะเลือกมอนที่อยู่ในถิ่นนั้นให้ XP รวมอยู่ในช่วงความยากที่เลือก มอนที่ไม่ได้ระบุถิ่นไว้จะไม่ถูกสุ่ม</p></div>
+  </div>
+  <details class="card" style="margin-top:14px" id="rCfgBox"><summary><b>ตั้งค่าถิ่น</b> <span class="muted">จับคู่ดินแดนใน Telluria กับภูมิประเทศของมอน (ร่างเริ่มต้น ปรับได้)</span></summary>
+    <div class="row" style="margin:10px 0"><button id="rReset">คืนค่าเริ่มต้น</button><span class="muted">ค่าที่ปรับเก็บในเบราว์เซอร์เครื่องนี้</span></div>
+    <div id="rCfg"></div>
+  </details>
+</section>
 
 <!-- ===== Initiative ===== -->
 <style>

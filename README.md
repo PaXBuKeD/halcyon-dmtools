@@ -1,0 +1,35 @@
+# Halcyon DM Tools
+
+เว็บเครื่องมือ DM ของแคมเปญ The Halcyon Chronicles: Encounter Builder + DM Screen
+ข้อมูลกฎโหลดสดจาก GitHub ตอนเปิดเว็บ แล้วเก็บไว้ในเบราว์เซอร์ 7 วัน (ไม่มีข้อมูลจากหนังสือฝังอยู่ใน repo นี้)
+
+## มีอะไรบ้าง
+- **Encounter Builder** ใส่ปาร์ตี้ (จำนวนคน × Level) เลือกมอน ดูงบ XP แบบ Dungeon Master's Guide (2024) Low / Moderate / High
+- **แปลงมอนเป็นคำสั่ง Avrae** ครบชุด:
+  - `!i add` ใส่ Init, HP, AC, ค่า Ability, PB, Save, Skill, Resist/Immune/Vuln, CR, ประเภท และโน้ต (Speed, Condition Immunity)
+  - `!i effect ... -attack` ทีละท่า ทำให้ใช้ `!i a "ชื่อท่า" -t เป้า` ได้จริง
+  - หลายตัวใช้ `-n` + `-group` แล้วใส่ effect ให้ทั้งกลุ่มในคำสั่งเดียว
+  - ทอย HP แยกตัว, ซ่อน HP/AC, รวมเป็น `!multiline` (ต้องมี alias นี้ในเซิร์ฟเวอร์)
+- **Initiative Tracker** ทอย Init มอน ไล่ตา นับรอบ ปรับ HP / Temp HP / Condition
+- **กฎด่วน 2024** DC, Cover, งบ XP, XP ตาม CR, Condition, Action, อภิธานศัพท์ที่ใช้บ่อย, คำสั่ง Avrae
+- **กฎแคมเปญ** Tier, เงินรางวัล, การแจก Magic Item, กฎ R08, แม่แบบโพสต์สรุป
+- **ค้นหา & สุ่ม** ค้น Spell / Item / มอน / Condition, สุ่มรางวัลตาม Tier, สุ่มชื่อ NPC, ทอยเต๋า
+- **แหล่งข้อมูล** เปิด/ปิดเล่มทางการยุค 2024 และ Homebrew ฉบับ 2024 ทั้ง 48 ชุดได้
+
+## ขึ้น GitHub Pages (ทำครั้งเดียว)
+1. สร้าง repo ใหม่บน GitHub เช่น `halcyon-dmtools` (Public)
+2. อัปโหลดไฟล์ทั้งหมดในโฟลเดอร์นี้ไว้ที่ราก repo (index.html ต้องอยู่ชั้นนอกสุด)
+3. ไปที่ Settings → Pages → Source เลือก **Deploy from a branch** → Branch `main` / `(root)` → Save
+4. รอ 1–2 นาที ลิงก์จะเป็น `https://<ชื่อผู้ใช้>.github.io/halcyon-dmtools/`
+
+## เวลาข้อมูลไม่อัปเดต
+หน้า "แหล่งข้อมูล" → กด "ล้างแคชแล้วโหลดใหม่"
+
+## ข้อจำกัดที่ควรรู้
+- ท่าที่ให้เป้าทอย Save: Avrae ลง Damage เต็ม DM ต้องลดครึ่งเองถ้าเป้าผ่าน (`!i hp ชื่อ +จำนวน`)
+- Damage ที่มีเงื่อนไข (เช่น "+1d4 ถ้าโจมตีมี Advantage") ไม่ได้บวกให้อัตโนมัติ เขียนไว้ในคำอธิบายท่าแทน
+- Spellcasting ของมอนไม่ได้แปลงเป็นคำสั่ง (ชื่อ Spell แสดงในหน้า Stat)
+- มอน Homebrew บางตัวมี CR เกิน 30 จะไม่มีค่า XP
+
+## ทดสอบตัวแปลง (สำหรับคนแก้โค้ด)
+`node tests/run.mjs` (ใส่ `--allbrew` เพื่อลองครบทุก Homebrew)

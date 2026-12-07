@@ -1,0 +1,43 @@
+/*
+VOICE: เครื่องมือหลังฉาก DM ชัด เร็ว อ่านง่ายกลางเกม
+IDEA: ฉากกั้น DM ทองเหลืองของโลก Steampunk Fantasy ที่พับเป็นแผง ๆ
+PICTURE: แถบงบ XP แบบมาตรวัดทองเหลือง + บล็อกคำสั่ง Avrae พร้อมก๊อป
+COLOUR/TYPE: หมึกเข้ม ทองแดง ทองเหลือง บนพื้นกระดาษ; Bai Jamjuree + Sarabun + JetBrains Mono
+LAYOUT: แท็บบนสุด, Encounter = 3 คอลัมน์ (ปาร์ตี้/ค้นมอน/ผลลัพธ์), จอเล็กเรียงลง
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4ecdc,#15120f);--panel:light-dark(#fffaf0,#201b16);--ink:light-dark(#2a2018,#efe4d0);--mute:light-dark(#76664f,#a8977c);
+--line:light-dark(#dccbab,#3a3026);--cu:light-dark(#b4521f,#e3793b);--brass:light-dark(#a87a14,#e0b04a);--ok:light-dark(#3d7a3a,#7cc26f);--warn:light-dark(#b07a00,#f0c040);--bad:light-dark(#a8321e,#ff7a5c);
+--code:light-dark(#efe5d0,#0f0d0b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sarabun,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Bai Jamjuree",Sarabun,sans-serif;line-height:1.15;margin:0 0 .4em}
+h2{font-size:22px;color:var(--cu)}h3{font-size:17px;color:var(--brass)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;min-height:36px}
+button:hover{border-color:var(--cu)}button.pri{background:var(--cu);color:#fff;border-color:var(--cu)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-height:36px;font-size:16px}
+input[type=number]{width:4.5em}input[type=checkbox]{min-height:auto;width:18px;height:18px;accent-color:var(--cu)}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;word-break:break-word;margin:0}
+.muted{color:var(--mute);font-size:14px}.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin:1px}
+.tag.hb{border-color:var(--brass);color:var(--brass)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:#1d1712;color:#f3e6cc;padding:14px max(3vw,14px) 0;border-bottom:3px solid var(--brass)}
+header h1{font-size:clamp(22px,3vw,30px);margin:0;color:#f3e6cc}header h1 span{color:#e3793b}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:10px}
+.tabs button{flex:none;background:transparent;color:#cdbb98;border:0;border-radius:10px 10px 0 0;padding:10px 16px;white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);font-weight:600}
+#status{font-size:13px;color:#cdbb98;margin-top:4px;min-height:1.4em}
+#bar{height:3px;background:#e3793b;width:0;transition:width .3s}
+main{padding:16px max(3vw,14px) 48px;max-width:1500px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.grid3{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+@media(max-width:1100px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.grid3>:last-child{grid-column:1/-1}}
+@media(max-width:700px){.grid3{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stack>*+*{margin-top:10px}

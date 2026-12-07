@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Halcyon DM Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Halcyon <span>DM Tools</span></h1>
+  <div id="status">กำลังเตรียมข้อมูล…</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="enc" aria-selected="true">⚔ Encounter Builder</button>
+    <button role="tab" data-v="init">Initiative</button>
+    <button role="tab" data-v="rules">กฎด่วน 2024</button>
+    <button role="tab" data-v="camp">กฎแคมเปญ</button>
+    <button role="tab" data-v="find">ค้นหา &amp; สุ่ม</button>
+    <button role="tab" data-v="src">แหล่งข้อมูล</button>
+  </nav>
+  <div id="bar"></div>
+</header>
+<main>
+
+<!-- ===== Encounter Builder ===== -->
+<style>
+.meter{position:relative;height:28px;border-radius:8px;background:var(--code);border:1px solid var(--line);overflow:hidden;margin:8px 0 4px}
+.meter i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--ok),var(--warn) 60%,var(--bad));transition:width .3s}
+.meter b{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);opacity:.5}
+.meter span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;color:var(--ink);text-shadow:0 0 4px var(--panel)}
+.big{font:600 clamp(26px,3vw,34px)/1 "Bai Jamjuree",sans-serif;color:var(--cu)}
+table.bud{width:100%;border-collapse:collapse;font-size:14px}table.bud td,table.bud th{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}table.bud th:first-child,table.bud td:first-child{text-align:left}
+tr.hit td{color:var(--cu);font-weight:600}
+#mlist{max-height:62vh;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
+.mrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.mrow .n{cursor:pointer;font-weight:600}.mrow .n:hover{color:var(--cu)}
+.mrow .s{font-size:13px;color:var(--mute)}
+.erow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.erow input[type=text]{width:100%}
+.cmd{position:relative;margin-top:8px}.cmd button{position:absolute;top:6px;right:6px;min-height:28px;padding:2px 8px;font-size:13px}
+.cmd pre{padding-right:64px}
+.warn{color:var(--warn);font-size:14px}
+</style>
+<section class="view on" id="v-enc">
+  <div class="grid3">
+    <div class="card stack">
+      <h2>ปาร์ตี้</h2>
+      <div id="party"></div>
+      <button id="addParty">+ เพิ่มกลุ่ม Level</button>
+      <div class="muted" id="partySum"></div>
+      <hr style="border:0;border-top:1px solid var(--line)">
+      <div class="muted">XP ของมอนรวม</div>
+      <div class="big" id="xpTotal">0</div>
+      <div class="meter"><i id="mfill"></i><b id="mk1"></b><b id="mk2"></b><span id="mlabel">—</span></div>
+      <table class="bud"><thead><tr><th>ความยาก</th><th>งบ XP</th></tr></thead><tbody id="budget"></tbody></table>
+      <div id="encWarn" class="warn"></div>
+      <p class="muted">งบ XP ต่อ Character ตาม Dungeon Master's Guide (2024) ไม่มีตัวคูณจำนวนมอน</p>
+    </div>
+
+    <div class="card">
+      <h2>เลือกมอน</h2>
+      <div class="row">
+        <input id="q" type="search" placeholder="ค้นชื่อมอน…" style="flex:1 1 180px">
+        <label class="row">CR <input id="crmin" type="number" min="0" max="30" step="1" placeholder="0"> – <input id="crmax" type="number" min="0" max="30" step="1" placeholder="30"></label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select id="ftype" style="flex:1"><option value="">ทุกประเภท</option></select>
+        <select id="fsrc" style="flex:1"><option value="">ทุกแหล่ง</option><option value="@official">เฉพาะเล่มทางการ</option><option value="@brew">เฉพาะ Homebrew</option></select>
+      </div>
+      <div class="muted" id="mcount" style="margin-top:6px"></div>
+      <div id="mlist"></div>
+    </div>
+
+    <div class="card stack">
+      <h2>Encounter</h2>
+      <div class="row"><input id="encName" type="text" placeholder="ชื่อ Encounter" style="flex:1"><button id="saveEnc">บันทึก</button><select id="savedEnc"><option value="">เปิดที่บันทึกไว้…</option></select></div>
+      <div id="enc"><p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p></div>
+      <div class="row">
+        <label class="row"><input type="checkbox" id="optBegin"> ใส่ !i begin</label>
+        <label class="row"><input type="checkbox" id="optMulti"> รวมเป็น !multiline</label>
+        <button id="toTracker">ส่งไป Initiative</button>
+        <button id="clearEnc">ล้าง</button>
+      </div>
+      <div id="avrae"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== Stat block ===== -->
+<style>
+dialog{max-width:min(760px,94vw);width:100%;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--ink);padding:0}
+dialog::backdrop{background:#0008}
+.sb{padding:18px 20px}.sb h2{margin:0}.sb .ab{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;text-align:center;margin:10px 0}
+.sb .ab div{background:var(--code);border-radius:6px;padding:4px}.sb .ab small{display:block;color:var(--mute)}
+.sb p{margin:.35em 0}.sb h3{margin:14px 0 4px;border-bottom:1px solid var(--line)}
+@media(max-width:500px){.sb .ab{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style>
+<dialog id="dlg"><div class="sb" id="sb"></div><div class="row" style="padding:0 20px 16px;justify-content:flex-end"><button id="dlgAdd" class="pri">+ เพิ่มใน Encounter</button><button id="dlgClose">ปิด</button></div></dialog>
+
+<!-- ===== Initiative ===== -->
+<style>
+.trk{width:100%;border-collapse:collapse}.trk td,.trk th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.trk tr.cur{background:color-mix(in srgb,var(--cu) 16%,transparent)}.trk tr.down td{opacity:.45}
+.hpbar{height:6px;border-radius:4px;background:var(--code);overflow:hidden;margin-top:3px}.hpbar i{display:block;height:100%;background:var(--ok)}
+.cond{font-size:12px;border:1px solid var(--cu);color:var(--cu);border-radius:99px;padding:0 6px;margin:1px;display:inline-block;cursor:pointer}
+</style>
+<section class="view" id="v-init">
+  <div class="card stack">
+    <div class="row"><h2 style="margin:0;flex:1">Initiative Tracker</h2><span class="big" id="round">รอบ 1</span></div>
+    <div class="row">
+      <input id="tName" type="text" placeholder="ชื่อ (เช่น Player)"><input id="tInit" type="number" placeholder="Init" title="ค่า Initiative ที่ทอยได้"><input id="tHp" type="number" placeholder="HP"><input id="tAc" type="number" placeholder="AC">
+      <button id="tAdd">เพิ่ม</button>
+      <button id="tRoll">ทอย Init มอน</button><button id="tPrev">◀</button><button id="tNext" class="pri">ตาถัดไป ▶</button><button id="tClear">ล้างทั้งหมด</button>
+    </div>
+    <div class="scroll"><table class="trk"><thead><tr><th>Init</th><th>ชื่อ</th><th>AC</th><th>HP</th><th>ปรับ HP</th><th>Condition</th><th></th></tr></thead><tbody id="tBody"></tbody></table></div>
+    <p class="muted">ตัวเลขช่องปรับ HP: ใส่ 7 แล้วกด − เพื่อลด, + เพื่อเพิ่ม, T เพื่อให้ Temp HP · คลิก Condition เพื่อลบ · ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้</p>
+  </div>
+</section>
+
+<!-- ===== กฎด่วน ===== -->
+<style>
+.cols{columns:3 300px;column-gap:14px}.cols .card{break-inside:avoid;margin-bottom:14px}
+.cols table{width:100%;border-collapse:collapse;font-size:14px}.cols td{padding:3px 4px;border-bottom:1px solid var(--line)}
+details.rule{border-bottom:1px solid var(--line);padding:4px 0}details.rule summary{cursor:pointer;font-weight:600}
+details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
+</style>
+<section class="view" id="v-rules"><div class="cols" id="rulesBox"></div></section>
+
+<!-- ===== กฎแคมเปญ ===== -->
+<section class="view" id="v-camp"><div class="cols" id="campBox"></div></section>
+
+<!-- ===== ค้นหา & สุ่ม ===== -->
+<style>#fres{max-height:60vh;overflow:auto}.fr{padding:8px 0;border-bottom:1px solid var(--line)}.fr summary{cursor:pointer}.fr div{font-size:14px;white-space:pre-line;margin-top:4px}</style>
+<section class="view" id="v-find">
+  <div class="grid3" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+    <div class="card">
+      <h2>ค้นหา</h2>
+      <div class="row"><input id="fq" type="search" placeholder="ชื่อ Spell / Item / มอน / Condition" style="flex:1"><select id="fkind"><option value="spell">Spell</option><option value="item">Magic Item</option><option value="monster">มอน</option><option value="cond">Condition</option></select></div>
+      <div class="muted" id="fnote" style="margin-top:6px"></div>
+      <div id="fres"></div>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <h2>สุ่มรางวัลภารกิจ</h2>
+        <div class="row"><select id="lTier"></select><button id="lRoll" class="pri">สุ่ม</button></div>
+        <div id="lOut" class="muted">เงินรางวัลรวมต่อ Session และ Magic Item ที่ Rarity ไม่เกินเพดานของ Tier (เลือกจากเล่มที่ D02 อนุญาต)</div>
+      </div>
+      <div class="card stack">
+        <h2>สุ่มชื่อ NPC</h2>
+        <div class="row"><select id="nStyle"><option value="west">Hesperia (ตะวันตก)</option><option value="east">Orientia (ตะวันออก)</option><option value="south">Calidora (ทะเลทราย)</option><option value="dwarf">Dwarf / Skardheim</option><option value="elf">Elf</option></select><button id="nRoll">สุ่ม 6 ชื่อ</button></div>
+        <div id="nOut" class="mono"></div>
+        <p class="muted">ชื่อสุ่มจากพยางค์ ไม่ใช่ชื่อในโลก Telluria ที่ตั้งไว้แล้ว</p>
+      </div>
+      <div class="card stack">
+        <h2>ทอยลูกเต๋า</h2>
+        <div class="row"><input id="dExpr" type="text" value="1d20+5" style="flex:1"><button id="dRoll">ทอย</button></div>
+        <div id="dOut" class="big"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== แหล่งข้อมูล ===== -->
+<style>.srcl{columns:2 280px;column-gap:16px}.srcl label{display:flex;gap:8px;align-items:flex-start;break-inside:avoid;padding:3px 0;font-size:14px}</style>
+<section class="view" id="v-src">
+  <div class="card stack">
+    <h2>แหล่งข้อมูลมอน</h2>
+    <p class="muted">ข้อมูลดึงสดจาก GitHub ตอนเปิดเว็บ แล้วเก็บไว้ในเบราว์เซอร์ 7 วัน เปิดครั้งต่อไปจะเร็วขึ้น</p>
+    <div class="row"><button id="srcAll">เลือกทั้งหมด</button><button id="srcNone">ไม่เลือกเลย</button><button id="srcApply" class="pri">โหลดตามที่เลือก</button><button id="srcClear">ล้างแคชแล้วโหลดใหม่</button></div>
+    <h3>เล่มทางการ (ยุคกฎ 2024)</h3><div class="srcl" id="srcOff"></div>
+    <h3>Homebrew ฉบับ 2024</h3><div class="srcl" id="srcBrew"></div>
+  </div>
+</section>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

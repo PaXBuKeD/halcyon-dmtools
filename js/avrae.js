@@ -1,0 +1,176 @@
+// แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js';
+
+const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
+// ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
+export const clean = s => String(s ?? '').replace(/[“”"]/g, "'").replace(/[|`]/g, '/').replace(/\s+/g, ' ').trim();
+const q = s => `"${clean(s)}"`;
+const DMG_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
+const SKILL_KEY = s => s.replace(/\s+(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, c => c.toLowerCase()); // "sleight of hand" -> sleightOfHand
+const SKILL_ABIL = { acrobatics: 'dex', animalHandling: 'wis', arcana: 'int', athletics: 'str', deception: 'cha', history: 'int', insight: 'wis', intimidation: 'cha', investigation: 'int', medicine: 'wis', nature: 'int', perception: 'wis', performance: 'cha', persuasion: 'cha', religion: 'int', sleightOfHand: 'dex', stealth: 'dex', survival: 'wis' };
+
+/* ---------- ความต้านทาน ---------- */
+function resistArgs(m, prop, flag, notes) {
+  const out = [];
+  const walk = (items, prefix) => {
+    for (const r of asArr(items)) {
+      if (typeof r === 'string') { if (DMG_TYPES.includes(r)) out.push(`-${flag} ${q(prefix + r)}`); continue; }
+      if (r.special) { notes.push(`${flag}: ${strip(r.special)}`); continue; }
+      const note = strip(r.note || '');
+      let pre = '';
+      if (/nonmagical/i.test(note)) pre = 'nonmagical ';
+      else if (note) { notes.push(`${flag}: ${asArr(r[prop]).filter(x => typeof x === 'string').join('/')} ${note}`); continue; }
+      walk(r[prop], pre);
+    }
+  };
+  walk(m[prop], '');
+  return out;
+}
+
+/* ---------- แยกการโจมตีจากข้อความ ---------- */
+function damageFrom(raw, cond) {
+  const parts = [];
+  const re = /\{@damage ([^}]+)\}\)?\s*([A-Za-z]+) damage/g;
+  let x;
+  while ((x = re.exec(raw))) {
+    const before = raw.slice(Math.max(0, x.index - 25), x.index);
+    if (/\bor\b[^,.;]*$/i.test(before) && parts.length) continue; // ทางเลือก เช่น ใช้สองมือ
+    const dice = x[1].replace(/\s+/g, '');
+    const type = x[2].toLowerCase();
+    if (!DMG_TYPES.includes(type)) continue;
+    const after = strip(raw.slice(re.lastIndex).split(/[.;]/)[0]);
+    if (parts.length && /^\s*,?\s*(if|while|when|against|to a)\b/i.test(after) ) { cond?.push(`+${dice} ${type} ${after.trim().replace(/^,\s*/, '')}`); continue; }
+    parts.push(/[+-]/.test(dice) ? `(${dice})[${type}]` : `${dice}[${type}]`);
+  }
+  return parts.join('+');
+}
+
+export function parseAction(a) {
+  const raw = rawText(a.entries);
+  const name = clean(strip(a.name || '').replace(/\s*\(.*?\)\s*/g, ' ')) || 'Action';
+  const recharge = (a.name || '').match(/\{@recharge ?(\d?)\}/);
+  const tagName = recharge ? `${name} (R${recharge[1] || 6}${recharge[1] && recharge[1] < 6 ? '-6' : ''})` : name;
+  const hit = raw.match(/\{@hit ([-+]?\d+)\}/);
+  if (/^multiattack/i.test(name)) return { name, kind: 'multi', text: clean(strip(raw)) };
+  if (hit) {
+    const hitPart = raw.split(/\{@h\}/)[1] ?? raw;
+    const cond = [];
+    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond);
+    const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
+    return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };
+  }
+  const dc = raw.match(/\{@dc (\d+)\}/);
+  const save = raw.match(/\{@actSave (\w+)\}/) || strip(raw).match(/(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i);
+  if (dc && save) {
+    const ab = save[1].slice(0, 3).toUpperCase();
+    const failPart = raw.split(/\{@actSaveFail[^}]*\}/)[1] ?? raw;
+    const dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0]);
+    const half = /half as much|half damage|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
+    return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}`) };
+  }
+  const dmg = damageFrom(raw);
+  if (dmg) return { name: tagName, kind: 'auto', dmg, text: '' };
+  return { name: tagName, kind: 'other', text: clean(strip(raw)).slice(0, 160) };
+}
+
+export function actionsOf(m) {
+  const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA']];
+  const out = [];
+  for (const [p, tagx] of groups) for (const a of asArr(m[p])) if (a && a.name) out.push({ ...parseAction(a), group: tagx });
+  return out;
+}
+
+/* ---------- สร้างคำสั่ง ---------- */
+// opt: { count, name, group, hidden, rolledHp:[...], prefix }
+export function buildCommands(m, opt = {}) {
+  const count = Math.max(1, opt.count | 0 || 1);
+  const display = clean(opt.name || m.name);
+  const pb = pbOf(m);
+  const init = initMod(m);
+  const notes = [];
+  const args = [];
+
+  // ค่า Ability
+  for (const ab of ABIL) if ((m[ab] ?? 10) !== 10) args.push(`-${ABIL_FULL[ab]} ${m[ab]}`);
+  args.push(`-pb ${pb}`);
+  // Save: ตรงกับ mod+PB = proficient, ไม่ตรง = ใช้ effect ปรับ
+  const saveFix = [];
+  for (const [ab, v] of Object.entries(m.save || {})) {
+    if (!ABIL.includes(ab)) continue;
+    const n = parseInt(String(v).replace(/\s/g, '')); if (isNaN(n)) continue;
+    const base = mod(m[ab]);
+    if (n === base + pb) args.push(`-save ${ab}`);
+    else if (n > base + pb) { args.push(`-save ${ab}`); saveFix.push([ab, n - base - pb]); }
+    else if (n !== base) saveFix.push([ab, n - base]);
+  }
+  // Skill
+  const skillNote = [];
+  for (const [sk, v] of Object.entries(m.skill || {})) {
+    const k = SKILL_KEY(sk); const ab = SKILL_ABIL[k]; if (!ab) continue;
+    const n = parseInt(String(v).replace(/\s/g, '')); if (isNaN(n)) continue;
+    const base = mod(m[ab]);
+    if (n === base + pb) args.push(`-prof ${k}`);
+    else if (n === base + 2 * pb) args.push(`-exp ${k}`);
+    else if (n !== base) skillNote.push(`${sk} ${n >= 0 ? '+' : ''}${n}`);
+  }
+  args.push(...resistArgs(m, 'resist', 'resist', notes), ...resistArgs(m, 'immune', 'immune', notes), ...resistArgs(m, 'vulnerable', 'vuln', notes));
+  const cr = crNum(m); args.push(`-cr ${cr}`);
+  const bt = baseType(m); if (bt) args.push(`-type ${bt.replace(/\s+/g, '')}`);
+
+  const ci = condImm(m);
+  const acts = actionsOf(m);
+  const noteParts = [`CR ${crStr(m)}`, speedText(m), ci && `CI: ${ci}`, skillNote.length && `Skill: ${skillNote.join(', ')}`,
+    ...notes, acts.find(a => a.kind === 'multi') && 'Multiattack'].filter(Boolean);
+  args.push(`-note ${q(noteParts.join(' · ').slice(0, 300))}`);
+
+  const initArg = `${init.adv ? ' adv' : ''}${init.dis ? ' dis' : ''}`;
+  const lines = [];
+  const multi = count > 1;
+  const group = opt.group || (multi ? display + 's' : '');
+  const target = group || display;
+  const hide = opt.hidden ? ' -h' : '';
+  const grp = group ? ` -group ${q(group)}` : '';
+  if (opt.rolledHp && opt.rolledHp.length === count && multi) {
+    opt.rolledHp.forEach((hp, i) => lines.push(`!i add ${init.mod} ${q(display + (i + 1))}${grp}${hide} -hp ${hp} -ac ${acOf(m)} ${args.join(' ')}${initArg}`));
+  } else {
+    const hp = opt.rolledHp?.[0] ?? hpOf(m);
+    lines.push(`!i add ${init.mod} ${q(multi ? display + '#' : display)}${multi ? ` -n ${count}` : ''}${grp}${hide} -hp ${hp} -ac ${acOf(m)} ${args.join(' ')}${initArg}`);
+  }
+
+  // effect: การโจมตีทีละท่า
+  const seen = new Set();
+  for (const a of acts) {
+    if (!['attack', 'save', 'auto'].includes(a.kind) || !a.dmg) continue;
+    let nm = (a.group ? `${a.group}: ` : '') + a.name;
+    while (seen.has(nm.toLowerCase())) nm += "'";
+    seen.add(nm.toLowerCase());
+    const hit = a.kind === 'attack' ? a.hit : '';
+    lines.push(`!i effect ${q(target)} ${q(nm)} -attack "${hit}|${a.dmg}|${clean(a.text)}"`);
+  }
+  // effect: Save ที่ไม่ตรงสูตร
+  for (const [ab, bonus] of saveFix) lines.push(`!i effect ${q(target)} ${q('Save ' + ab.toUpperCase())} -sb "${bonus}|${ab}"`);
+
+  return { lines, target, actions: acts, hpFormula: hpFormula(m), senses: sensesText(m) };
+}
+
+// รวมหลายบรรทัดเป็นข้อความสำหรับ !multiline ไม่เกิน 2000 ตัวอักษรต่อข้อความ
+export function chunkMultiline(lines, limit = 1990) {
+  const out = []; let cur = '!multiline';
+  for (const l of lines) {
+    if (cur.length + 1 + l.length > limit && cur !== '!multiline') { out.push(cur); cur = '!multiline'; }
+    cur += '\n' + l;
+  }
+  if (cur !== '!multiline') out.push(cur);
+  return out;
+}
+
+export function rollDice(formula) {
+  const f = String(formula || '').replace(/\s+/g, '').replace(/−/g, '-');
+  let total = 0; const re = /([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g; let x; let any = false;
+  while ((x = re.exec(f))) {
+    any = true;
+    if (x[3]) { const n = +(x[2] || 1); const s = x[1] === '-' ? -1 : 1; for (let i = 0; i < n; i++) total += s * (1 + Math.floor(Math.random() * +x[3])); }
+    else total += (x[4] === '-' ? -1 : 1) * +x[5];
+  }
+  return any ? Math.max(1, total) : null;
+}

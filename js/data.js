@@ -1,0 +1,190 @@
+// โหลดข้อมูลกฎตอนเปิดเว็บ + แคชใน IndexedDB 7 วัน
+// ไม่มีข้อมูลจากหนังสือฝังอยู่ในเว็บ: ทุกอย่างดึงสดจาก GitHub ตอนใช้งาน
+
+export const SRC = 'https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/data/';
+export const BREW = 'https://raw.githubusercontent.com/TheGiddyLimit/homebrew/master/';
+export const ERA_2024 = '2024-09-17'; // วันวางขาย Player's Handbook (2024)
+const CACHE_DAYS = 7;
+
+/* ---------- แคช ---------- */
+let dbp = null;
+function idb() {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  if (!dbp) dbp = new Promise(res => {
+    try {
+      const r = indexedDB.open('halcyon-dmtools', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('json');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch { res(null); }
+  });
+  return dbp;
+}
+async function cacheGet(k) {
+  const db = await idb(); if (!db) return null;
+  return new Promise(res => {
+    try {
+      const q = db.transaction('json').objectStore('json').get(k);
+      q.onsuccess = () => { const v = q.result; res(v && Date.now() - v.t < CACHE_DAYS * 864e5 ? v.d : null); };
+      q.onerror = () => res(null);
+    } catch { res(null); }
+  });
+}
+async function cachePut(k, d) {
+  const db = await idb(); if (!db) return;
+  try { db.transaction('json', 'readwrite').objectStore('json').put({ t: Date.now(), d }, k); } catch {}
+}
+export async function clearCache() {
+  const db = await idb(); if (!db) return;
+  await new Promise(res => { const t = db.transaction('json', 'readwrite'); t.objectStore('json').clear(); t.oncomplete = res; t.onerror = res; });
+}
+
+export async function getJSON(url, onProgress) {
+  const hit = await cacheGet(url);
+  if (hit) return hit;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  let d;
+  if (onProgress && r.body && r.body.getReader) {
+    const rd = r.body.getReader(); const parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress(n); }
+    const buf = new Uint8Array(n); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+    d = JSON.parse(new TextDecoder().decode(buf));
+  } else d = await r.json();
+  cachePut(url, d);
+  return d;
+}
+
+/* ---------- รายชื่อแหล่งข้อมูล ---------- */
+// เล่มทางการยุค 2024: วันวางขาย >= วันวางขาย PHB 2024 และมีไฟล์มอน
+export async function officialSources() {
+  const [idx, books, advs] = await Promise.all([
+    getJSON(SRC + 'bestiary/index.json'), getJSON(SRC + 'books.json'), getJSON(SRC + 'adventures.json')]);
+  const meta = {};
+  for (const b of [...books.book, ...advs.adventure]) meta[b.id] = { name: b.name, published: b.published || '' };
+  const out = [];
+  for (const [src, file] of Object.entries(idx)) {
+    const m = meta[src];
+    if (m && m.published >= ERA_2024) out.push({ id: src, name: m.name, published: m.published, url: SRC + 'bestiary/' + file, kind: 'official' });
+  }
+  out.sort((a, b) => a.published.localeCompare(b.published));
+  return { list: out, allIndex: idx };
+}
+
+// Homebrew ฉบับ 2024 (e=1) ที่มีมอน
+export async function brewSources() {
+  const [props, meta] = await Promise.all([getJSON(BREW + '_generated/index-props.json'), getJSON(BREW + '_generated/index-meta.json')]);
+  const out = [];
+  for (const path of Object.keys(props.monster || {})) {
+    const fn = path.split('/').slice(1).join('/');
+    const m = meta[fn];
+    if (!m || m.e !== 1) continue;
+    if (/adventurers league/i.test(path)) continue;
+    const author = fn.split(';')[0];
+    out.push({ id: path, name: (m.n || [fn])[0].trim(), author, partner: !!m.p, wip: m.s === 'wip', abbr: m.a || [],
+      url: BREW + path.split('/').map(encodeURIComponent).join('/'), kind: 'brew' });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  return out;
+}
+
+/* ---------- _copy / _mod ---------- */
+const key = (name, source) => `${String(name).toLowerCase()}|${String(source).toLowerCase()}`;
+
+function applyTxt(obj, rep, flags, props) {
+  const re = new RegExp(rep.replace, flags || 'g');
+  const walk = v => typeof v === 'string' ? v.replace(re, rep.with)
+    : Array.isArray(v) ? v.map(walk)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'name' && !props ? x : walk(x)])) : v;
+  const targets = props || ['action', 'bonus', 'reaction', 'trait', 'legendary', 'mythic', 'spellcasting', 'variant'];
+  for (const p of targets) if (obj[p]) obj[p] = walk(obj[p]);
+}
+const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
+const named = (arr, n) => arr.findIndex(e => e && (e === n || (e.name && e.name.toLowerCase() === String(n).toLowerCase())));
+
+function applyMod(m, prop, mod) {
+  for (const md of asArr(mod)) {
+    if (typeof md === 'string') { if (md === 'remove') delete m[prop]; continue; }
+    const arr = () => (m[prop] = Array.isArray(m[prop]) ? m[prop] : []);
+    switch (md.mode) {
+      case 'replaceTxt': applyTxt(m, md, md.flags, prop === '*' ? null : [prop]); break;
+      case 'appendArr': arr().push(...asArr(md.items)); break;
+      case 'prependArr': arr().unshift(...asArr(md.items)); break;
+      case 'insertArr': arr().splice(md.index, 0, ...asArr(md.items)); break;
+      case 'appendIfNotExistsArr': for (const it of asArr(md.items)) if (named(arr(), it.name ?? it) < 0) arr().push(it); break;
+      case 'replaceArr': case 'replaceOrAppendArr': {
+        const a = arr(); const i = typeof md.replace === 'object' && md.replace.index != null ? md.replace.index : named(a, md.replace);
+        if (i >= 0) a.splice(i, 1, ...asArr(md.items)); else if (md.mode === 'replaceOrAppendArr') a.push(...asArr(md.items));
+        break; }
+      case 'removeArr': { const a = arr(); for (const n of asArr(md.names || md.items)) { const i = named(a, n.name ?? n); if (i >= 0) a.splice(i, 1); } break; }
+      case 'setProp': { const path = md.prop.split('.'); let o = m; while (path.length > 1) { const p = path.shift(); o = o[p] = o[p] || {}; } o[path[0]] = md.value; break; }
+      case 'addSaves': m.save = { ...(m.save || {}), ...md.saves }; break;
+      case 'addSkills': m.skill = { ...(m.skill || {}), ...Object.fromEntries(Object.entries(md.skills).map(([k, v]) => [k, `+${v}`])) }; break;
+      case 'addSenses': m.senses = [...asArr(m.senses), ...asArr(md.senses).map(s => `${s.type} ${s.range} ft.`)]; break;
+      case 'scalarAddProp': for (const [k, v] of Object.entries(md.prop === '*' ? {} : { [md.prop]: md.scalar })) if (typeof m[k] === 'number') m[k] += v; break;
+      case 'scalarAddHit': case 'scalarAddDc': {
+        const tag = md.mode === 'scalarAddHit' ? 'hit' : 'dc';
+        const re = new RegExp(`\\{@${tag} ([-+]?\\d+)\\}`, 'g');
+        const walk = v => typeof v === 'string' ? v.replace(re, (_, n) => `{@${tag} ${+n + md.scalar}}`)
+          : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, walk(b)])) : v;
+        for (const p of ['action', 'bonus', 'reaction', 'trait', 'legendary', 'mythic', 'spellcasting']) if (m[p]) m[p] = walk(m[p]);
+        break; }
+      case 'addSpells': case 'replaceSpells': case 'removeSpells': break; // ไม่กระทบคำสั่ง Avrae
+      default: break;
+    }
+  }
+}
+
+export async function resolveCopies(monsters, lookup, fetchSource) {
+  // lookup: Map key -> monster (ข้อมูลดิบ) ; fetchSource(src) => โหลดไฟล์เล่มนั้นเพิ่มเมื่อหาต้นแบบไม่เจอ
+  const done = new Map();
+  async function resolve(m, depth = 0) {
+    if (!m._copy) return m;
+    const k = key(m.name, m.source);
+    if (done.has(k)) return done.get(k);
+    let base = lookup.get(key(m._copy.name, m._copy.source));
+    if (!base && fetchSource) { await fetchSource(m._copy.source); base = lookup.get(key(m._copy.name, m._copy.source)); }
+    if (!base || depth > 5) { const o = { ...m, _broken: true }; done.set(k, o); return o; }
+    base = await resolve(base, depth + 1);
+    const out = structuredClone(base);
+    for (const [k2, v] of Object.entries(m)) if (!k2.startsWith('_')) out[k2] = structuredClone(v);
+    delete out._copy; delete out.reprintedAs; delete out._isCopy;
+    const mods = m._copy._mod || {};
+    for (const [p, md] of Object.entries(mods)) applyMod(out, p, md);
+    if (m._copy._templates) out._templates = m._copy._templates;
+    done.set(k, out);
+    return out;
+  }
+  const res = [];
+  for (const m of monsters) res.push(await resolve(m));
+  return res;
+}
+
+/* ---------- ตัวโหลดหลัก ---------- */
+export class Bestiary {
+  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.allIndex = {}; }
+  async loadFile(src, onProgress) {
+    if (this.loaded.has(src.url)) return [];
+    const d = await getJSON(src.url, onProgress);
+    this.loaded.add(src.url);
+    const ms = (d.monster || []).map(m => ({ ...m, _from: src.id, _kind: src.kind }));
+    for (const m of ms) this.raw.set(key(m.name, m.source), m);
+    return ms;
+  }
+  async fetchSourceById(id) {
+    const f = Object.entries(this.allIndex).find(([s]) => s.toLowerCase() === String(id).toLowerCase());
+    if (!f) return;
+    try { await this.loadFile({ id: f[0], url: SRC + 'bestiary/' + f[1], kind: 'base' }); } catch {}
+  }
+  async add(sources, onStep) {
+    const fresh = [];
+    for (const [i, s] of sources.entries()) {
+      onStep?.(i, sources.length, s);
+      try { fresh.push(...await this.loadFile(s)); } catch (e) { console.warn('โหลดไม่ได้', s.url, e); }
+    }
+    const resolved = await resolveCopies(fresh, this.raw, id => this.fetchSourceById(id));
+    for (const m of resolved) if (m._kind !== 'base' && !m._broken && m.cr != null) this.list.push(m);
+    this.list.sort((a, b) => a.name.localeCompare(b.name));
+    return resolved.length;
+  }
+}

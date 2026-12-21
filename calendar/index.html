@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ปฏิทินวันว่าง DM · Halcyon DM Tools</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+header{padding-bottom:14px}
+header a{color:#cdbb98}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.bar button,.bar select{min-height:44px;background:#2c241c;color:#f3e6cc;border-color:#4a3c2e}
+#range{font:600 20px "Bai Jamjuree",sans-serif;color:#f3e6cc;margin-inline:6px}
+.me{display:flex;gap:8px;align-items:center;margin-inline-start:auto;color:#cdbb98}
+#msg{margin:0 0 10px;color:var(--mute);min-height:1.5em}
+#msg.err{color:var(--bad)}
+.login{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.login input{min-height:44px}
+.days{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:12px;margin-bottom:28px}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.day.now{border:2px solid var(--cu)}
+.day h2{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 4px}
+.day h2 small{font:600 14px Sarabun,sans-serif;color:var(--mute)}
+.slot{display:grid;grid-template-columns:3.2em 2.2em 1fr;gap:6px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.slot:first-of-type{border-top:0}
+.lab{font-weight:700;color:var(--brass);padding-top:3px}
+.n{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:700;background:var(--code)}
+.n.h1{background:light-dark(#f3d9a6,#5a4318)}.n.h2{background:var(--brass);color:#1d1712}.n.h3{background:var(--cu);color:#fff}
+.names{font-size:14px;color:var(--mute);padding-top:4px}
+.tg{grid-column:1/-1;min-height:40px;text-align:start;font-weight:600}
+.tg[aria-pressed=true]{background:var(--cu);border-color:var(--cu);color:#fff}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.row button,.dm button{min-height:44px}
+.dm{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.dm input,#newName{flex:1;min-height:44px}
+.del.sure{background:var(--bad);color:#fff;border-color:var(--bad)}
+.setup{border-left:4px solid var(--cu)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>Halcyon <span>ปฏิทินวันว่าง DM</span></h1>
+    <a href="../">◀ กลับ DM Tools</a>
+  </div>
+  <div class="bar">
+    <button id="prev">◀ ก่อน</button>
+    <button id="today">สัปดาห์นี้</button>
+    <button id="next">ถัดไป ▶</button>
+    <span id="range"></span>
+    <label class="me">ฉันคือ <select id="who"><option value="">— ดูอย่างเดียว —</option></select></label>
+  </div>
+</header>
+<main>
+  <p id="msg" role="status">กำลังโหลด…</p>
+  <form id="login" class="login" hidden>
+    <span>DM ใส่รหัสเพื่อลงวันว่าง</span>
+    <input id="pass" type="password" autocomplete="current-password" aria-label="รหัส DM" placeholder="รหัส DM">
+    <button class="pri">เข้าโหมด DM</button>
+  </form>
+  <div id="logout" class="login" hidden><span>โหมด DM: เลือกชื่อตัวเองที่ “ฉันคือ” แล้วกดช่วงที่ว่าง</span><button id="out">ออกจากโหมด DM</button></div>
+  <div class="days" id="days"></div>
+
+  <div class="cols">
+    <section class="card">
+      <h2>ข้อความสำหรับโพสต์ Discord</h2>
+      <textarea id="disc" readonly aria-label="ข้อความสรุปสำหรับ Discord"></textarea>
+      <div class="row"><button id="copy" class="pri">คัดลอกข้อความ</button><span id="copied" class="muted"></span></div>
+    </section>
+    <section class="card" id="dmBox" hidden>
+      <h2>รายชื่อ DM</h2>
+      <div id="dmList"></div>
+      <form id="addForm" class="row"><input id="newName" placeholder="ชื่อ DM ใหม่" maxlength="40" aria-label="ชื่อ DM ใหม่"><button>เพิ่ม</button></form>
+      <p class="muted">เปลี่ยนชื่อแล้วกดออกจากช่องเพื่อบันทึก ลบชื่อต้องกดยืนยันอีกครั้ง</p>
+    </section>
+  </div>
+</main>
+<script src="config.js"></script>
+<script>
+{
+const API=(window.DMCAL_API||'').trim();
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DN=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+const MN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const SL=[['m','เช้า'],['a','บ่าย'],['e','ค่ำ']];
+const ERR={wrong_password:'รหัส DM ไม่ถูกต้อง',no_password_set:'ยังไม่ได้ตั้งรหัส DM ใน Apps Script (Script Properties: DM_PASSWORD)',not_found:'ไม่พบชื่อ DM นี้ ลองโหลดหน้าใหม่',empty_name:'ยังไม่ได้ใส่ชื่อ'};
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+
+let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),pass=ls.get('dmcal-pass'),busy=0,reqId=0;
+
+const days=()=>[...Array(7)].map((_,i)=>addD(wk,i));
+const avail=(id,dk,s)=>(slots[id]?.[dk]||[]).includes(s);
+const who=(dk,s)=>dms.filter(d=>avail(d.id,dk,s)).map(d=>d.name);
+const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
+function rangeText(){const a=wk,b=addD(wk,6);return a.getDate()+(a.getMonth()!==b.getMonth()?' '+MN[a.getMonth()]:'')+'–'+b.getDate()+' '+MN[b.getMonth()]+' '+b.getFullYear()}
+
+function render(){
+  $('range').textContent=rangeText();
+  const tk=key(new Date()),edit=!!pass&&dms.some(d=>d.id===me);
+  $('days').innerHTML=days().map(d=>{const dk=key(d);
+    return `<article class="day${dk===tk?' now':''}"><h2>${DN[d.getDay()]} ${d.getDate()}<small>${MN[d.getMonth()]}</small></h2>`+
+    SL.map(([s,l])=>{const w=who(dk,s),n=w.length,h=n>=3?'h3':n===2?'h2':n===1?'h1':'',on=edit&&avail(me,dk,s);
+      return `<div class="slot"><span class="lab">${l}</span><span class="n ${h}">${n}</span><span class="names">${n?w.map(esc).join(', '):'—'}</span>`+
+      (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}">${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
+  $('disc').value=discord();
+  $('login').hidden=!!pass||!API;$('logout').hidden=!pass;$('dmBox').hidden=!pass;
+}
+
+function discord(){
+  const L=['📅 **DM ว่าง สัปดาห์ '+rangeText()+'**',''];
+  for(const d of days()){const dk=key(d);
+    L.push('**'+DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]+'**');
+    const p=SL.map(([s,l])=>{const w=who(dk,s);return '> '+l+' ('+w.length+') '+(w.length?w.join(', '):'—')});
+    if(p.every(x=>x.includes('(0)')))L.push('> ยังไม่มี DM ว่าง');else L.push(...p);
+    L.push('')}
+  L.push('-# ตัวเลขในวงเล็บคือจำนวน DM ที่ว่าง · ดูตารางสด: <'+location.href.split('#')[0]+'>');
+  return L.join('\n');
+}
+
+function renderDms(){
+  const sel=$('who');
+  sel.innerHTML='<option value="">— ดูอย่างเดียว —</option>'+dms.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+  sel.value=dms.some(d=>d.id===me)?me:'';
+  if(!document.activeElement?.closest?.('#dmList'))
+    $('dmList').innerHTML=dms.map(d=>`<div class="dm"><input value="${esc(d.name)}" data-id="${esc(d.id)}" maxlength="40" aria-label="ชื่อ DM"><button class="del" data-id="${esc(d.id)}">ลบ</button></div>`).join('')||'<p class="muted">ยังไม่มีรายชื่อ DM</p>';
+}
+
+function apply(r){
+  if(!r||!r.ok)throw new Error(r&&r.error||'unknown');
+  dms=r.dms||[];
+  if(r.week===key(wk))slots=r.slots||{};
+  renderDms();render();
+}
+
+async function load(quiet){
+  if(!API)return;
+  const id=++reqId;
+  if(!quiet)say('กำลังโหลด…');
+  try{
+    const r=await fetch(API+'?week='+key(wk)).then(x=>x.json());
+    if(id!==reqId||busy)return;
+    apply(r);
+    say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(pass?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':' DM ใส่รหัสแล้วเพิ่มชื่อได้'));
+  }catch(e){if(id===reqId)say('โหลดข้อมูลไม่สำเร็จ ตรวจ URL ใน config.js หรือการ Deploy ของ Apps Script',true)}
+}
+
+// งานเขียนทั้งหมดส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ไป Apps Script
+let queue=Promise.resolve();
+function post(body,okMsg){
+  busy++;reqId++;
+  queue=queue.then(async()=>{
+    try{
+      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,pass,week:body.week||key(wk)})}).then(x=>x.json());
+      if(!r.ok&&r.error==='wrong_password'){pass='';ls.set('dmcal-pass','');}
+      if(busy===1)apply(r);
+      if(okMsg)say(okMsg);
+      return r;
+    }catch(e){say(ERR[e.message]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true);render();load(true)}
+    finally{busy--}
+  });
+  return queue;
+}
+
+function toggle(dk,s){
+  const cur={...(slots[me]||{})},set=new Set(cur[dk]||[]);
+  set.has(s)?set.delete(s):set.add(s);
+  cur[dk]=SL.map(x=>x[0]).filter(x=>set.has(x));
+  if(!cur[dk].length)delete cur[dk];
+  slots[me]=cur;render();say('กำลังบันทึก…');
+  post({action:'setSlots',dm:me,s:cur},'บันทึกแล้ว');
+}
+
+$('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)toggle(b.dataset.d,b.dataset.s)});
+$('who').addEventListener('change',e=>{me=e.target.value;ls.set('dmcal-me',me);render()});
+$('prev').onclick=()=>{wk=addD(wk,-7);slots={};render();load()};
+$('next').onclick=()=>{wk=addD(wk,7);slots={};render();load()};
+$('today').onclick=()=>{wk=monday(new Date());slots={};render();load()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('disc').value);$('copied').textContent='คัดลอกแล้ว'}catch(_){$('disc').select();$('copied').textContent='เลือกข้อความให้แล้ว กด Ctrl+C / ⌘C'}};
+
+$('login').addEventListener('submit',async e=>{e.preventDefault();const p=$('pass').value;if(!p)return;
+  say('กำลังตรวจรหัส…');
+  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'check',pass:p,week:key(wk)})}).then(x=>x.json());
+    if(!r.ok)throw new Error(r.error);
+    pass=p;ls.set('dmcal-pass',p);$('pass').value='';apply(r);say('เข้าโหมด DM แล้ว')}
+  catch(err){say(ERR[err.message]||'ตรวจรหัสไม่สำเร็จ',true)}});
+$('out').onclick=()=>{pass='';ls.set('dmcal-pass','');render();say('ออกจากโหมด DM แล้ว')};
+
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('newName').value.trim();if(!n)return;
+  $('newName').value='';say('กำลังเพิ่มชื่อ…');post({action:'addDm',name:n},'เพิ่มชื่อแล้ว')});
+$('dmList').addEventListener('change',e=>{const i=e.target.closest('input[data-id]');if(!i)return;
+  const n=i.value.trim(),d=dms.find(x=>x.id===i.dataset.id);
+  if(n&&d&&n!==d.name){say('กำลังเปลี่ยนชื่อ…');post({action:'renameDm',id:d.id,name:n},'เปลี่ยนชื่อแล้ว')}});
+$('dmList').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='ยืนยันลบ';setTimeout(()=>{b.classList.remove('sure');b.textContent='ลบ'},4000);return}
+  say('กำลังลบ…');post({action:'delDm',id:b.dataset.id},'ลบชื่อแล้ว')});
+$('dmList').addEventListener('focusout',()=>setTimeout(renderDms,0));
+
+render();
+if(!API){
+  say('ยังไม่ได้ตั้งค่าที่เก็บข้อมูล: ใส่ Web app URL ของ Apps Script ใน calendar/config.js (ดู README)',true);
+}else{
+  load();
+  setInterval(()=>{if(!document.hidden&&!busy)load(true)},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load(true)});
+}
+}
+</script>
+</body>
+</html>

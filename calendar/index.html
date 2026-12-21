@@ -124,7 +124,7 @@ function discord(){
     const p=SL.map(([s,l])=>{const w=who(dk,s);return '> '+l+' ('+w.length+') '+(w.length?w.join(', '):'—')});
     if(p.every(x=>x.includes('(0)')))L.push('> ยังไม่มี DM ว่าง');else L.push(...p);
     L.push('')}
-  L.push('-# ตัวเลขในวงเล็บคือจำนวน DM ที่ว่าง · ดูตารางสด: <'+location.href.split('#')[0]+'>');
+  L.push('-# ตัวเลขในวงเล็บคือจำนวน DM ที่ว่าง · ดูตารางสด: <'+location.origin+location.pathname.replace(/index\.html$/,'')+'>');
   return L.join('\n');
 }
 
@@ -151,7 +151,7 @@ async function load(quiet){
     const r=await fetch(API+'?week='+key(wk)).then(x=>x.json());
     if(id!==reqId||busy)return;
     apply(r);
-    say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(pass?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':' DM ใส่รหัสแล้วเพิ่มชื่อได้'));
+    say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(pass?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':' ให้ DM ใส่รหัสแล้วเพิ่มชื่อได้'));
   }catch(e){if(id===reqId)say('โหลดข้อมูลไม่สำเร็จ ตรวจ URL ใน config.js หรือการ Deploy ของ Apps Script',true)}
 }
 

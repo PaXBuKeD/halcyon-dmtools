@@ -439,13 +439,13 @@ $('#lRoll').onclick = async () => {
   const t = TIERS[+$('#lTier').value];
   const gp = Math.round((t.min + Math.random() * (t.max - t.min)) / 10) * 10;
   const items = (await dataset('item')).map(x => x.raw).filter(i => ['XDMG', 'TCE', 'FTD'].includes(i.source) && RAR.includes(i.rarity)
-    && !i.sentient && !/^(Manual|Tome) of/i.test(i.name) && !(i.ability && i.ability.static));
+    && !i.sentient && !/^(Manual of (Bodily Health|Gainful Exercise|Quickness of Action)|Tome of (Clear Thought|Leadership and Influence|Understanding)|Deck of Many Things)$/i.test(i.name));
   const cap = RAR.indexOf(t.rarity.toLowerCase());
   const pickFrom = f => { const a = items.filter(f); return a[Math.floor(Math.random() * a.length)]; };
   const isCons = i => ['P', 'SC'].includes(String(i.type || '').split('|')[0]);
   const out = [pickFrom(i => RAR.indexOf(i.rarity) === cap && !isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) < cap && RAR.indexOf(i.rarity) >= Math.max(0, cap - 2) && !isCons(i)),
     pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i))].filter(Boolean);
-  $('#lOut').innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party แล้วแบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><b>${esc(i.name)}</b> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} · ${esc(i.source)}${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
+  $('#lOut').innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><b>${esc(i.name)}</b> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} · ${esc(i.source)}${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
 };
 
 /* ---------- NPC + ลูกเต๋า ---------- */

@@ -11,6 +11,7 @@ export const ENV_TH = { arctic: 'หิมะ/ขั้วโลก', coastal: '
 export const REGIONS = [
   // ---- Novia ----
   { id: 'automarath', name: 'Automarath (ออโตมาราธ)', group: 'Novia', env: ['urban', 'underdark'], bias: ['construct', 'humanoid'], climate: 'urban', hook: 'เมืองหลวง Magitech ท่อใต้เมือง โรงงาน ตรอกมืด' },
+  { id: 'thundermere', name: 'The Thundermere Reach (เดอะ ธันเดอร์เมียร์ รีช)', group: 'Novia', env: ['grassland', 'hill', 'forest', 'swamp'], bias: ['beast'], climate: 'temperate', hook: 'พื้นที่ภารกิจหลักรอบ Automarath ในรัศมีราว 50 ไมล์ ทุ่งหญ้า ไร่ สถานีรถไฟ ป่าริมน้ำ บึง และซากจากสงครามรอยแยก' },
   { id: 'carrowmark', name: 'Carrowmark (แคร์โรว์มาร์ก)', group: 'Novia', env: ['grassland', 'hill'], bias: ['beast', 'monstrosity'], climate: 'temperate', hook: 'คุ้มกันฝูงสัตว์ ล่าสัตว์ร้ายในทุ่ง เจรจากับชาว Kethari' },
   { id: 'highreach', name: 'Highreach', group: 'Novia', env: ['mountain', 'hill', 'underdark'], bias: ['elemental', 'aberration', 'fiend'], climate: 'mountain', hook: 'งานในเหมือง ปีศาจใต้ดิน ข้อพิพาทกับชาว Tal-Oru' },
   { id: 'thornwald', name: 'Thornwald (ธอร์นวัลด์)', group: 'Novia', env: ['forest', 'swamp', 'planar, feywild'], bias: ['fey', 'plant', 'beast'], climate: 'forest', hook: 'ภูติจากประตูป่า คนหาย คนตัดไม้กับชาว Vesh\'aru' },

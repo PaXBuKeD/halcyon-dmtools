@@ -4,9 +4,9 @@ import { esc, entriesText, BUDGET, CR_XP } from './render.js';
 const NOTION = id => `https://app.notion.com/p/${id}`;
 export const TIERS = [
   { tier: 'Tier 1', title: 'Fledgling (ลูกนก)', lv: '1–4', min: 100, max: 500, rarity: 'Uncommon', badge: 'ป้ายฟ้า', uncommon: 1, common: 5, charm: 2, blessing: 1, boon: 0 },
-  { tier: 'Tier 2', title: 'Plume (ขนปีก)', lv: '5–10', min: 1000, max: 5000, rarity: 'Rare', badge: 'ป้ายฟ้าและป้ายเงิน', uncommon: 3, common: 5, charm: 5, blessing: 1, boon: 0 },
-  { tier: 'Tier 3', title: 'Talon (กรงเล็บ)', lv: '11–16', min: 10000, max: 50000, rarity: 'Very Rare', badge: 'ทุกป้ายยกเว้นป้ายดำ', uncommon: 6, common: 5, charm: 5, blessing: 1, boon: 0 },
-  { tier: 'Tier 4', title: 'Halcyon (ฮาลซีออน)', lv: '17–20', min: 50000, max: 100000, rarity: 'Legendary', badge: 'ทุกป้าย รวมถึงป้ายดำ', uncommon: 10, common: 5, charm: 5, blessing: 1, boon: 1 }
+  { tier: 'Tier 2', title: 'Plume (ขนปีก)', lv: '5–10', min: 1000, max: 5000, rarity: 'Rare', badge: 'ป้ายเงิน', uncommon: 3, common: 5, charm: 5, blessing: 1, boon: 0 },
+  { tier: 'Tier 3', title: 'Talon (กรงเล็บ)', lv: '11–16', min: 10000, max: 50000, rarity: 'Very Rare', badge: 'ป้ายทอง', uncommon: 6, common: 5, charm: 5, blessing: 1, boon: 0 },
+  { tier: 'Tier 4', title: 'Halcyon (ฮาลซีออน)', lv: '17–20', min: 50000, max: 100000, rarity: 'Legendary', badge: 'ป้ายดำ', uncommon: 10, common: 5, charm: 5, blessing: 1, boon: 1 }
 ];
 const n = x => x.toLocaleString('en-US');
 const card = (title, body) => `<div class="card"><h3>${title}</h3>${body}</div>`;
@@ -54,8 +54,9 @@ export function campaign() {
   return [
     card('Tier ภารกิจ: เงินรางวัลและของ', `<div class="scroll">${tbl([['<b>Tier</b>', '<b>Level</b>', '<b>เงินรวม/Session</b>', '<b>Rarity สูงสุด</b>', '<b>ป้ายที่รับได้</b>'],
       ...TIERS.map(t => [`${t.tier}<br><span class="muted">${t.title}</span>`, t.lv, `${n(t.min)}–${n(t.max)} GP`, t.rarity, t.badge])])}</div>
-      <p class="muted">เงินรวมทั้ง Party (ค่าจ้าง + ของมีค่า) แล้วแบ่งเท่ากัน ไม่นับเงินจากการขายของเข้าคลังกลาง</p>`),
-    card('จำนวนของที่พกไปภารกิจได้', `<div class="scroll">${tbl([['<b>Tier</b>', '<b>Common</b>', '<b>Uncommon+</b>', '<b>Charm</b>', '<b>Blessing</b>', '<b>Boon</b>'], ...TIERS.map(t => [t.tier, t.common, t.uncommon, t.charm, t.blessing, t.boon])])}</div>`),
+      <p class="muted">เงินรวมทั้ง Party (ค่าจ้าง + ของมีค่า) หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน ไม่นับเงินจากการขายของเข้าคลังกลาง</p>`),
+    card('จำนวนของที่พกไปภารกิจได้', `<div class="scroll">${tbl([['<b>Tier</b>', '<b>Common</b>', '<b>Uncommon+</b>', '<b>Charm</b>', '<b>Blessing</b>', '<b>Boon</b>'], ...TIERS.map(t => [t.tier, t.common, t.uncommon, t.charm, t.blessing, t.boon])])}</div>
+      <p class="muted">Consumable พกได้ไม่จำกัด / Legendary ใช้ได้เฉพาะ Tier 4 / ของที่ยืมจากคลังกลางและ Charm จาก Bastion นับรวมด้วย / ของที่ได้ระหว่าง Session ใช้ได้เลยและยังไม่นับจนจบ Session</p>`),
     card('แจก Magic Item', `<ul>
       <li>แจกได้ตามเนื้อเรื่อง แต่ Rarity ไม่เกินเพดานของ Tier</li>
       <li>ของระดับเพดาน (เช่น Rare ใน Tier 2) ไม่เกิน 1 ชิ้นต่อ Session</li>
@@ -64,7 +65,7 @@ export function campaign() {
       <li>เลือกจาก Dungeon Master's Guide (2024), Tasha's Cauldron of Everything, Fizban's Treasury of Dragons หรือของที่เคยแจกใน Mission</li>
       <li>ของที่ไม่มีใครเอา ขายให้สมาคมครึ่งราคา แล้ว DM ลงรายการคลังกลางใน forum ของ DM</li></ul>
       <a href="${NOTION('429924cae7f881f08f62f6b9a82248d9')}" target="_blank" rel="noopener">เปิด D02 ใน Notion ↗</a>`),
-    card('สรุปหลังจบ Session', `<ul><li>ทุกคนได้ 10 DT และเลือกขึ้น 1 Level หรือไม่ขึ้นก็ได้</li><li>โพสต์สรุปใน thread ของภารกิจ</li><li>จด DM Point ใน DM log ของตัวเอง (D04)</li></ul>
+    card('สรุปหลังจบ Session', `<ul><li>ทุกคนได้ 10 DT และเลือกขึ้น 1 Level หรือไม่ขึ้นก็ได้</li><li>โพสต์สรุปใน thread ของภารกิจ</li><li>DM ได้ 5 DM Point ต่อ Session (Mission หรือ Request) หรือเลือกรับรางวัลแบบ Player ให้ Character ของตัวเองแทน เดือนละไม่เกิน 5 ครั้ง จดใน DM log ของตัวเอง (D04)</li><li>Interlude ไม่มีรางวัล และ DM ไม่ได้ DM Point</li></ul>
       <div class="cmd"><button data-copy="tpl">ก๊อป</button><pre id="tpl">${esc(SUMMARY_TEMPLATE)}</pre></div>`),
     card('กฎที่ปรับในแคมเปญ (R08)', `<ul>
       <li><b>Spell ที่ต้องใช้เวลาเป็นวัน:</b> ใช้ 1 DT ต่อวันที่ Spell ระบุ</li>
@@ -72,9 +73,10 @@ export function campaign() {
       <li><b>Clone*:</b> ร่ายซ้ำใส่ภาชนะที่ร่างโคลนยังไม่ถูกใช้ไม่ได้ / ร่างโคลนโตเต็มที่ใช้ 120 DT</li>
       <li><b>Find Familiar*:</b> เลือกร่างได้เฉพาะที่ Spell หรือ Feature ให้ หรือที่ได้เป็นรางวัลและจดไว้</li>
       <li><b>Simulacrum*:</b> ร่างจำลองร่าย Simulacrum หรือใช้ Spell อื่นให้ได้ผลเดียวกันไม่ได้</li>
-      <li><b>Teleportation Circle*:</b> วงเวทถาวรตั้งได้ 3 แบบ (ของที่ตัวเองเป็นเจ้าของ, วิหารของศาสนาตัวเอง, สำนักงานใหญ่ขององค์กรที่เป็นสมาชิก) / วงเวทหอ Halcyon Spire ให้ Tier 3 ขึ้นไปรู้พิกัด</li>
-      <li><b>Wish*:</b> ร่ายใน Session ต่อหน้า DM และมีผลกับ Character ในโต๊ะเท่านั้น / ใช้ DT ร่นการพักฟื้นไม่ได้ / ร่างจำลองร่าย ผลเสียตกที่ตัวจริง</li>
-      <li><b>Wizardly Quill*:</b> คัดลอก Spell Lv1–4 ได้ 10 Spell หรือ Lv5–9 ได้ 5 Spell ต่อ 1 DT</li>
+      <li><b>Teleportation Circle*:</b> วงเวทถาวรตั้งได้ 3 แบบ (ของที่ตัวเองเป็นเจ้าของ, วิหารของศาสนาตัวเองที่ตั้งอยู่เป็นหลักแหล่ง, สำนักงานใหญ่ถาวรขององค์กรที่เป็นสมาชิก) ยกเว้นหอ Halcyon Spire ที่มีวงเวทของสมาคมอยู่แล้ว สร้างเพิ่มไม่ได้ / วงเวทของหอ ให้ Tier 3 ขึ้นไปรู้พิกัด</li>
+      <li><b>Wish*:</b> ร่ายใน Session ต่อหน้า DM และมีผลกับ Character ในโต๊ะเท่านั้น / ใช้ DT ร่นการพักฟื้นไม่ได้ / เสียความสามารถร่าย Wish แก้ได้ทางเดียว คือให้ผู้ใช้ Wish ย้อนเหตุการณ์ล่าสุดให้ทอยครั้งนั้นใหม่ / ขอพรนอกรายการ DM ตัดสินตามคำอธิบายของ Spell / ร่างจำลองร่าย ผลเสียตกที่ตัวจริง และถ้าทำให้ร่าย Wish ไม่ได้อีก ใช้กับร่างจำลองที่สร้างทีหลังและ Wish จาก Divine Intervention ด้วย</li>
+      <li><b>Wizardly Quill*:</b> คัดลอก Spell Lv1–4 ได้ 10 Spell หรือ Lv5–9 ได้ 5 Spell ต่อ 1 DT ค่าหมึกและวัสดุยังจ่ายตามปกติ (50 GP × Spell Level)</li>
+      <li><b>Fair and Foul*</b> (Wizard สาย Daemonologist): Toll the Dead (Arch Daemon) และ Word of Radiance (Arch Seraph) ไม่ลง Spellbook เลือกฝ่ายไหนตอนจบ Long Rest จะเตรียม Cantrip ของฝ่ายนั้นไว้ให้ตลอด ไม่นับรวมในจำนวน Cantrip / Spell Level 1 ขึ้นไปของทั้งสองฝ่ายลง Spellbook ได้ฟรี แต่เตรียมได้เฉพาะของฝ่ายที่เลือก</li>
       <li><b>Wraps of Unarmed Power*:</b> ใช้กับ natural weapon ได้ (Homebrew)</li></ul>
       <a href="${NOTION('42a924cae7f881c7a183d5042e846409')}" target="_blank" rel="noopener">เปิด R08 ใน Notion ↗</a>`),
     card('หน้า DM ใน Notion', `<ul>
@@ -82,6 +84,8 @@ export function campaign() {
       <li><a href="${NOTION('429924cae7f881f08f62f6b9a82248d9')}" target="_blank" rel="noopener">D02 รางวัลและของจากภารกิจ</a></li>
       <li><a href="${NOTION('429924cae7f881a99acef210f9908815')}" target="_blank" rel="noopener">D03 ตรวจ Sheet</a></li>
       <li><a href="${NOTION('429924cae7f8810ebc25fea52a556670')}" target="_blank" rel="noopener">D04 DM Reward</a></li>
+      <li><a href="https://paxbuked.github.io/halcyon-desk/#/rebuilds" target="_blank" rel="noopener">ตรวจคำขอ Rebuild (Halcyon Desk)</a></li>
+      <li><a href="https://paxbuked.github.io/Halcyon-Chronicle-Character-Builder/dm.html" target="_blank" rel="noopener">ให้ Tally เปิด thread ให้ Character ที่ผ่านการตรวจ</a></li>
       <li><a href="${NOTION('416924cae7f8801c993cf5ab55f96d26')}" target="_blank" rel="noopener">หน้าแรก Compendium</a></li></ul>`)
   ].join('');
 }

@@ -10,7 +10,7 @@
 |---|---|---|
 | `/` | Encounter Builder, Initiative, กฎ, ค้นหาและสุ่ม | ทุกคน |
 | `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างต้องมี role Halcyon DM |
-| `rebuild/` | คิวและหน้าตรวจ Rebuild | role Halcyon DM |
+| `rebuild/` | คิวคำขอ Rebuild จากเว็บ หน้าตรวจ และ `#/new` บันทึก Rebuild ที่ตรวจใน Ticket แล้ว | role Halcyon DM |
 | `post/` | ให้ Tally เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน | role Halcyon DM |
 | `system/` | ตรวจระบบและทดสอบเขียน Sheet | role Halcyon DM |
 

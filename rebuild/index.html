@@ -13,7 +13,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#f4ecdc,#15120f);--panel:light-dark(#fffaf0,#201b16);--up:light-dark(#efe5d0,#2c241c);--ink:light-dark(#2a2018,#efe4d0);--mut:light-dark(#6d5d47,#a8977c);--line:light-dark(#dccbab,#3a3026);--brass:light-dark(#8f6508,#e0b04a);--sky:light-dark(#a3461a,#f0935c);--bad:light-dark(#a8321e,#ff7a5c);--ok:light-dark(#3d7a3a,#7cc26f);--code:light-dark(#efe5d0,#0f0d0b)}
 body{font-family:Sarabun,"Noto Sans Thai",system-ui,sans-serif}h1{font-family:"Bai Jamjuree",Sarabun,sans-serif;font-weight:700}
 input,textarea,code,.post{background:var(--code);color:var(--ink)}textarea{border:1px solid var(--line);border-radius:6px;padding:8px 11px}
-button.main{background:#b4521f;border-color:#b4521f;color:#fff}#toast{color:var(--bg)}
+button.main,.btnlink.main{background:#b4521f;border-color:#b4521f;color:#fff}#toast{color:var(--bg)}
+.mr label{display:block;margin-top:14px;font-weight:600}.mr label:first-child{margin-top:0}.mr small{display:block}.mr input:not([type=checkbox]),.mr select,.mr textarea{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;min-height:44px;background:var(--code);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px 11px}.mr .tick{display:flex;gap:10px;align-items:flex-start;font-weight:400}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}.pair label{margin-top:0}.qh,#mn h2{margin-top:28px}#mn>p,.mr p,.link p:has(.btnlink){margin-top:12px}#mw:empty,#ms:empty,#me:empty{display:none}@media(max-width:560px){.pair label+label{margin-top:14px}}
 [data-r=cancel]{display:none} /* ยกเลิกเป็นของผู้เล่น DM ใช้ส่งกลับให้แก้ */
 </style>
 </head>
@@ -23,6 +24,6 @@ button.main{background:#b4521f;border-color:#b4521f;color:#fff}#toast{color:var(
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>เว็บนี้ต้องเปิด JavaScript</noscript>
-<script src="boot.js?v=3"></script>
+<script src="boot.js?v=4"></script>
 </body>
 </html>

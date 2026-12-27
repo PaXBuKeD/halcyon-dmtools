@@ -6,23 +6,14 @@
 <title>เครื่องมือ · Halcyon DM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/shell.css?v=3">
 </head>
 <body>
 <div id="site" data-page="tools"></div>
 <header>
-  <h1>Halcyon <span>DM Tools</span></h1>
+  <h1 id="vt">Encounter Builder</h1>
   <div id="status">กำลังเตรียมข้อมูล…</div>
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-v="enc" aria-selected="true">⚔ Encounter Builder</button>
-    <button role="tab" data-v="rand">🎲 สุ่ม Encounter</button>
-    <button role="tab" data-v="init">Initiative</button>
-    <button role="tab" data-v="rules">กฎด่วน 2024</button>
-    <button role="tab" data-v="camp">กฎแคมเปญ</button>
-    <button role="tab" data-v="find">ค้นหา &amp; สุ่ม</button>
-    <button role="tab" data-v="src">แหล่งข้อมูล</button>
-  </nav>
   <div id="bar"></div>
 </header>
 <main>
@@ -41,7 +32,7 @@ tr.hit td{color:var(--cu);font-weight:600}
 .mrow .n{cursor:pointer;font-weight:600}.mrow .n:hover{color:var(--cu)}
 .mrow .s{font-size:13px;color:var(--mute)}
 .erow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
-.erow input[type=text]{width:100%}
+.erow input[type=text]{width:100%}.erow{align-items:start}.erow input[type=number]{width:3.4em;padding:6px}.erow>button{width:36px;padding:0}.erow label.row{flex-wrap:nowrap;gap:6px}
 .cmd{position:relative;margin-top:8px}.cmd button{position:absolute;top:6px;right:6px;min-height:28px;padding:2px 8px;font-size:13px}
 .cmd pre{padding-right:64px}
 .warn{color:var(--warn);font-size:14px}
@@ -154,7 +145,7 @@ dialog::backdrop{background:#0008}
 
 <!-- ===== กฎด่วน ===== -->
 <style>
-.cols{columns:3 300px;column-gap:14px}.cols .card{break-inside:avoid;margin-bottom:14px}
+.cols{columns:3 380px;column-gap:14px}.cols .card{overflow-x:auto;break-inside:avoid;margin-bottom:14px}
 .cols table{width:100%;border-collapse:collapse;font-size:14px}.cols td{padding:3px 4px;border-bottom:1px solid var(--line)}
 details.rule{border-bottom:1px solid var(--line);padding:4px 0}details.rule summary{cursor:pointer;font-weight:600}
 details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
@@ -164,17 +155,19 @@ details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
 <!-- ===== กฎแคมเปญ ===== -->
 <section class="view" id="v-camp"><div class="cols" id="campBox"></div></section>
 
-<!-- ===== ค้นหา & สุ่ม ===== -->
+<!-- ===== ค้นหา ===== -->
 <style>#fres{max-height:60vh;overflow:auto}.fr{padding:8px 0;border-bottom:1px solid var(--line)}.fr summary{cursor:pointer}.fr div{font-size:14px;white-space:pre-line;margin-top:4px}</style>
 <section class="view" id="v-find">
-  <div class="grid3" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
-    <div class="card">
-      <h2>ค้นหา</h2>
+  <div class="card" style="max-width:900px">
       <div class="row"><input id="fq" type="search" placeholder="ชื่อ Spell / Item / มอน / Condition" style="flex:1"><select id="fkind"><option value="spell">Spell</option><option value="item">Magic Item</option><option value="monster">มอน</option><option value="cond">Condition</option></select></div>
       <div class="muted" id="fnote" style="margin-top:6px"></div>
       <div id="fres"></div>
-    </div>
-    <div class="stack">
+  </div>
+</section>
+
+<!-- ===== สุ่มรางวัล ชื่อ และเต๋า ===== -->
+<section class="view" id="v-roll">
+  <div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
       <div class="card stack">
         <h2>สุ่มรางวัลภารกิจ</h2>
         <div class="row"><select id="lTier"></select><button id="lRoll" class="pri">สุ่ม</button></div>
@@ -191,7 +184,6 @@ details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
         <div class="row"><input id="dExpr" type="text" value="1d20+5" style="flex:1"><button id="dRoll">ทอย</button></div>
         <div id="dOut" class="big"></div>
       </div>
-    </div>
   </div>
 </section>
 
@@ -207,7 +199,7 @@ details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
   </div>
 </section>
 </main>
-<script type="module" src="js/shell.js?v=2"></script>
-<script type="module" src="js/app.js?v=2"></script>
+<script type="module" src="js/shell.js?v=3"></script>
+<script type="module" src="js/app.js?v=3"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // คิวคำขอ Rebuild และหน้าตรวจ: ลิงก์ #/c/<thread> หรือ #/t/<ไฟล์ TEST> แบบเดียวกับ Halcyon Desk
-import { gate, recount, esc } from '../js/shell.js?v=2';
+import { gate, recount, esc } from '../js/shell.js?v=3';
 const DESK = new URL('../../halcyon-desk/', location.href).href, load = f => import(`${DESK}js/${f}.js`);
 const app = document.getElementById('app'), dlg = document.getElementById('dlg'), toast = document.getElementById('toast');
 const https = u => (/^https:\/\//.test(u || '') ? esc(u) : '');

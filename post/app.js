@@ -1,5 +1,5 @@
 // ย้ายมาจาก dm.html ของ Character Builder (27 ธ.ค. 2026) การ์ดและแท็กใช้โค้ดเดียวกับ card.html ของ Builder จึงโหลดจากที่นั่น
-import { gate } from '../js/shell.js?v=2';
+import { gate } from '../js/shell.js?v=3';
 const BUILDER = new URL('../../Halcyon-Chronicle-Character-Builder/', location.href).href, app = document.getElementById('app');
 const $ = (s) => document.querySelector(s);
 const idOf = (u) => (String(u).match(/\/d\/([\w-]{20,})/) || String(u).match(/^([\w-]{20,})$/) || [])[1];

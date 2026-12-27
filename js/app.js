@@ -25,16 +25,17 @@ const state = {
 const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('trk', state.trk); ls.set('saved', state.saved); };
 
 /* ---------- แท็บ ---------- */
+const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', init: 'Initiative', find: 'ค้นหา Spell, Item และมอน', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
 const opened = new Set();
 function show(v) {
-  $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === v));
+  $('#vt').textContent = VIEWS[v]; document.title = VIEWS[v] + ' · Halcyon DM';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  if (history.replaceState) history.replaceState(null, '', '#' + v);
+  if (history.replaceState) history.replaceState(null, '', '#' + v); dispatchEvent(new Event('dm-view')); // ให้เมนูรู้ว่าอยู่หน้าไหน
   if (!opened.has(v)) { opened.add(v); if (v === 'rules') loadRules(); if (v === 'camp') $('#campBox').innerHTML = campaign(); }
   if (v === 'init') renderTrk();
   if (v === 'rand') renderRandPanel();
 }
-$$('.tabs button').forEach(b => b.onclick = () => show(b.dataset.v));
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v]) { show(v); scrollTo(0, 0); } });
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]'); if (!c) return;
   const el = document.getElementById(c.dataset.copy); if (!el) return;
@@ -456,6 +457,6 @@ $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll'
 /* ---------- เริ่ม ---------- */
 renderParty(); renderEnc(); renderTrk();
 const start = (location.hash || '#enc').slice(1);
-show(['enc', 'rand', 'init', 'rules', 'camp', 'find', 'src'].includes(start) ? start : 'enc');
+show(VIEWS[start] ? start : 'enc');
 boot();
 }

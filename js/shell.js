@@ -3,7 +3,13 @@ export const API = 'https://halcyon-desk.momlalalove.workers.dev';
 export const ROOT = new URL('../', import.meta.url).href;
 const get = (s, k) => { try { return s.getItem(k); } catch { return null; } }, set = (s, k, v) => { try { v == null ? s.removeItem(k) : s.setItem(k, v); } catch { /* เบราว์เซอร์ไม่ให้เก็บ */ } };
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const PAGES = [['tools', 'เครื่องมือ', ''], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['calendar', 'ปฏิทิน DM', 'calendar/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/'], ['system', 'ตรวจระบบ', 'system/']];
+/** เมนูทั้งหมด: [รหัส, ชื่อ, ที่อยู่] รหัสที่ขึ้นต้นด้วย # คือส่วนหนึ่งของหน้าเครื่องมือ (VIEWS ใน app.js) */
+const MENU = [
+  ['รันเกม', [['#enc', 'Encounter Builder'], ['#rand', 'สุ่ม Encounter'], ['#init', 'Initiative']]],
+  ['เปิดหา', [['#find', 'ค้นหา Spell, Item, มอน'], ['#rules', 'กฎด่วน 2024'], ['#camp', 'กฎแคมเปญ'], ['#roll', 'สุ่มรางวัล ชื่อ เต๋า']]],
+  ['งานของ DM', [['calendar', 'ปฏิทินวันว่าง', 'calendar/'], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/']]],
+  ['ตั้งค่า', [['#src', 'แหล่งข้อมูลมอน'], ['system', 'ตรวจระบบ', 'system/']]],
+];
 
 export async function call(path, body) {
   const t = get(localStorage, 'hd_token'); let r, j;
@@ -29,14 +35,20 @@ function takeLogin() {
 }
 const site = document.getElementById('site');
 let me = null, count = 0, offline = false;
+const now = () => (site.dataset.page === 'tools' ? (location.hash.length > 1 ? location.hash : '#enc') : site.dataset.page);
 function draw() {
-  if (!site) return; const here = site.dataset.page;
+  if (!site) return; const here = now(), was = site.querySelector('.site-menu')?.scrollTop || 0;
   if ('dmOnly' in site.dataset) site.hidden = !me?.dm; // ปฏิทินมีผู้เล่นเปิดดูด้วย เมนูขึ้นเฉพาะ DM
-  site.innerHTML = `<div class="site-in"><a class="site-mark" href="${ROOT}">Halcyon <b>DM</b></a><nav class="site-nav" aria-label="เมนูเว็บ DM">${PAGES.map(([k, t, u]) => `<a href="${esc(new URL(u, ROOT).href)}"${k === here ? ' aria-current="page"' : ''}${k === 'atlas' ? ' target="_blank" rel="noopener"' : ''}>${t}${k === 'rebuild' && count ? `<i aria-label="รอตรวจ ${count} คำขอ">${count}</i>` : ''}</a>`).join('')}</nav><div class="site-who">${me ? `${/^https:/.test(me.avatar || '') ? `<img src="${esc(me.avatar)}" alt="">` : ''}<span>${esc(me.name)}</span><button data-site="logout">ออก</button>` : '<button data-site="login">เข้าสู่ระบบ</button>'}</div></div>`;
-  const nav = site.querySelector('.site-nav'), on = nav.querySelector('[aria-current]'); if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  const link = ([k, t, u]) => `<a href="${esc(new URL(u ?? k, ROOT).href)}"${k === here ? ' aria-current="page"' : ''}${k === 'atlas' ? ' target="_blank" rel="noopener"' : ''}>${t}${k === 'rebuild' && count ? `<i aria-label="รอตรวจ ${count} คำขอ">${count}</i>` : ''}</a>`;
+  site.innerHTML = `<div class="site-top"><a class="site-mark" href="${ROOT}">Halcyon <b>DM</b></a><button class="site-btn" data-site="menu" aria-expanded="${site.classList.contains('open')}" aria-controls="site-menu">${count ? `<i>${count}</i>` : ''}เมนู</button></div>
+  <nav class="site-menu" id="site-menu" aria-label="เมนูเว็บ DM">${MENU.map(([h, l]) => `<div class="site-g"><p>${h}</p>${l.map(link).join('')}</div>`).join('')}</nav>
+  <div class="site-who">${me ? `${/^https:/.test(me.avatar || '') ? `<img src="${esc(me.avatar)}" alt="">` : ''}<span>${esc(me.name)}</span><button data-site="logout">ออก</button>` : '<button data-site="login">เข้าสู่ระบบด้วย Discord</button>'}</div>`;
+  site.querySelector('.site-menu').scrollTop = was;
 }
+const openMenu = on => { site.classList.toggle('open', on); site.querySelector('.site-btn')?.setAttribute('aria-expanded', on); };
+addEventListener('dm-view', draw); addEventListener('keydown', e => { if (e.key === 'Escape' && site?.classList.contains('open')) { openMenu(false); site.querySelector('.site-btn').focus(); } });
 export async function recount() { if (!me?.dm) return; try { count = (await call('/rebuilds')).list.length; draw(); } catch { /* ไม่ใช่ส่วนสำคัญ */ } }
-document.addEventListener('click', e => { const k = e.target.closest?.('[data-site]')?.dataset.site; if (k === 'login') login(); if (k === 'logout') logout(); if (k === 'reload') location.reload(); });
+document.addEventListener('click', e => { const k = e.target.closest?.('[data-site]')?.dataset.site; if (k === 'menu') openMenu(!site.classList.contains('open')); else if (site?.classList.contains('open') && (e.target.closest?.('.site-menu a') || !e.target.closest?.('#site'))) openMenu(false); if (k === 'login') login(); if (k === 'logout') logout(); if (k === 'reload') location.reload(); });
 
 const leaving = takeLogin(); note = get(sessionStorage, 'dm_note') || ''; if (!leaving) set(sessionStorage, 'dm_note', null);
 draw();

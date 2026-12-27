@@ -12,4 +12,4 @@
 .site-who button:hover{border-color:#e3793b}
 #site a:focus-visible,#site button:focus-visible{outline:2px solid #e0b04a;outline-offset:-2px}
 .gate{max-width:560px;padding:32px 0}.gate p{margin:10px 0 18px}.gate button{min-height:44px;padding:8px 18px;background:#b4521f;border-color:#b4521f;color:#fff;font-weight:600}
-@media(max-width:760px){.site-in{gap:0 12px}.site-mark{padding:9px 0 3px}.site-who{margin-left:auto}.site-nav{order:3;flex-basis:100%}.site-nav a{padding:10px 10px 8px}.site-who img{display:none}}
+@media(max-width:900px){.site-in{gap:0 12px}.site-mark{padding:9px 0 3px}.site-who{margin-left:auto}.site-nav{order:3;flex-basis:100%}.site-nav a{padding:10px 10px 8px}.site-who img{display:none}}

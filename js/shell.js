@@ -5,9 +5,9 @@ const get = (s, k) => { try { return s.getItem(k); } catch { return null; } }, s
 export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PAGES = [['tools', 'เครื่องมือ', ''], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['calendar', 'ปฏิทิน DM', 'calendar/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/'], ['system', 'ตรวจระบบ', 'system/']];
 
-export async function call(path) {
+export async function call(path, body) {
   const t = get(localStorage, 'hd_token'); let r, j;
-  try { r = await fetch(API + path, { headers: t ? { Authorization: 'Bearer ' + t } : {} }); j = await r.json(); } catch { throw Object.assign(new Error('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'), { code: 'network' }); }
+  try { r = await fetch(API + path, { method: body ? 'POST' : 'GET', headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); j = await r.json(); } catch { throw Object.assign(new Error('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'), { code: 'network' }); }
   if (!r.ok) { if (j.error === 'login') set(localStorage, 'hd_token', null); throw Object.assign(new Error('อ่านข้อมูลไม่ได้ ลองใหม่อีกครั้ง'), { code: j.error }); }
   return j;
 }

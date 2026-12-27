@@ -56,17 +56,13 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
     <button id="today">สัปดาห์นี้</button>
     <button id="next">ถัดไป ▶</button>
     <span id="range"></span>
-    <label class="me">ฉันคือ <select id="who"><option value="">— ดูอย่างเดียว —</option></select></label>
+    <label class="me" id="meBox" hidden>ฉันคือ <select id="who"><option value="">— ดูอย่างเดียว —</option></select></label>
   </div>
 </header>
 <main>
   <p id="msg" role="status">กำลังโหลด…</p>
-  <form id="login" class="login" hidden>
-    <span>DM ใส่รหัสเพื่อลงวันว่าง</span>
-    <input id="pass" type="password" autocomplete="current-password" aria-label="รหัส DM" placeholder="รหัส DM">
-    <button class="pri">เข้าโหมด DM</button>
-  </form>
-  <div id="logout" class="login" hidden><span>โหมด DM: เลือกชื่อตัวเองที่ “ฉันคือ” แล้วกดช่วงที่ว่าง</span><button id="out">ออกจากโหมด DM</button></div>
+  <div id="login" class="login" hidden><button class="pri" data-site="login">เข้าสู่ระบบด้วย Discord</button><span id="loginWhy">สำหรับ DM เพื่อลงวันว่าง</span></div>
+  <p id="dmHint" class="muted" hidden>เลือกชื่อตัวเองที่ “ฉันคือ” แล้วกดช่วงที่ว่าง</p>
   <div class="days" id="days"></div>
 
   <div class="cols">
@@ -83,24 +79,22 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
     </section>
   </div>
 </main>
-<script type="module" src="../js/shell.js"></script>
-<script src="config.js?v=2"></script>
-<script>
+<script type="module">
+import { call, ready } from '../js/shell.js?v=2';
 {
-const API=(window.DMCAL_API||'').trim();
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DN=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 const MN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const SL=[['m','เช้า'],['a','บ่าย'],['e','ค่ำ']];
-const ERR={wrong_password:'รหัส DM ไม่ถูกต้อง',no_password_set:'ยังไม่ได้ตั้งรหัส DM ใน Apps Script (Script Properties: DM_PASSWORD)',not_found:'ไม่พบชื่อ DM นี้ ลองโหลดหน้าใหม่',empty_name:'ยังไม่ได้ใส่ชื่อ'};
+const ERR={login:'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบใหม่แล้วกดอีกครั้ง',forbidden:'บัญชีนี้ไม่มี role Halcyon DM',no_dm:'ไม่พบชื่อ DM นี้ ลองโหลดหน้าใหม่',empty_name:'ยังไม่ได้ใส่ชื่อ',calendar_access:'Tally เปิด Sheet ปฏิทินไม่ได้ แจ้ง Pax',google_busy:'มีคนใช้พร้อมกันเยอะ รอสักครู่แล้วลองใหม่'};
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 
-let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),pass=ls.get('dmcal-pass'),busy=0,reqId=0;
+let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),user=null,dm=false,busy=0,reqId=0;
 
 const days=()=>[...Array(7)].map((_,i)=>addD(wk,i));
 const avail=(id,dk,s)=>(slots[id]?.[dk]||[]).includes(s);
@@ -110,14 +104,14 @@ function rangeText(){const a=wk,b=addD(wk,6);return a.getDate()+(a.getMonth()!==
 
 function render(){
   $('range').textContent=rangeText();
-  const tk=key(new Date()),edit=!!pass&&dms.some(d=>d.id===me);
+  const tk=key(new Date()),edit=dm&&dms.some(d=>d.id===me);
   $('days').innerHTML=days().map(d=>{const dk=key(d);
     return `<article class="day${dk===tk?' now':''}"><h2>${DN[d.getDay()]} ${d.getDate()}<small>${MN[d.getMonth()]}</small></h2>`+
     SL.map(([s,l])=>{const w=who(dk,s),n=w.length,h=n>=3?'h3':n===2?'h2':n===1?'h1':'',on=edit&&avail(me,dk,s);
       return `<div class="slot"><span class="lab">${l}</span><span class="n ${h}">${n}</span><span class="names">${n?w.map(esc).join(', '):'—'}</span>`+
       (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}">${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
   $('disc').value=discord();
-  $('login').hidden=!!pass||!API;$('logout').hidden=!pass;$('dmBox').hidden=!pass;
+  $('login').hidden=dm;$('dmHint').hidden=!dm;$('dmBox').hidden=!dm;$('meBox').hidden=!dm;
 }
 
 function discord(){
@@ -140,36 +134,34 @@ function renderDms(){
 }
 
 function apply(r){
-  if(!r||!r.ok)throw new Error(r&&r.error||'unknown');
   dms=r.dms||[];
   if(r.week===key(wk))slots=r.slots||{};
   renderDms();render();
 }
 
 async function load(quiet){
-  if(!API)return;
   const id=++reqId;
   if(!quiet)say('กำลังโหลด…');
   try{
-    const r=await fetch(API+'?week='+key(wk)).then(x=>x.json());
+    const r=await call('/calendar?week='+key(wk));
     if(id!==reqId||busy)return;
     apply(r);
-    say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(pass?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':' ให้ DM ใส่รหัสแล้วเพิ่มชื่อได้'));
-  }catch(e){if(id===reqId)say('โหลดข้อมูลไม่สำเร็จ ตรวจ URL ใน config.js หรือการ Deploy ของ Apps Script',true)}
+    say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(dm?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':''));
+  }catch(e){if(id===reqId)say(ERR[e.code]||'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
 }
 
-// งานเขียนทั้งหมดส่งเป็น text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ไป Apps Script
+// งานเขียนส่งทีละอัน สิทธิ์ตรวจที่ Worker จาก role Halcyon DM
+const reload=async()=>{try{apply(await call('/calendar?week='+key(wk)))}catch(e){render()}}; // บันทึกไม่ผ่าน: กลับไปแสดงค่าจริง
 let queue=Promise.resolve();
 function post(body,okMsg){
   busy++;reqId++;
   queue=queue.then(async()=>{
     try{
-      const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,pass,week:body.week||key(wk)})}).then(x=>x.json());
-      if(!r.ok&&r.error==='wrong_password'){pass='';ls.set('dmcal-pass','');}
+      const r=await call('/calendar',{...body,week:body.week||key(wk)});
       if(busy===1)apply(r);
       if(okMsg)say(okMsg);
       return r;
-    }catch(e){say(ERR[e.message]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true);render();load(true)}
+    }catch(e){if(['login','forbidden'].includes(e.code))dm=false;await reload();say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
     finally{busy--}
   });
   return queue;
@@ -181,7 +173,7 @@ function toggle(dk,s){
   cur[dk]=SL.map(x=>x[0]).filter(x=>set.has(x));
   if(!cur[dk].length)delete cur[dk];
   slots[me]=cur;render();say('กำลังบันทึก…');
-  post({action:'setSlots',dm:me,s:cur},'บันทึกแล้ว');
+  post({act:'slots',id:me,s:cur},'บันทึกแล้ว');
 }
 
 $('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)toggle(b.dataset.d,b.dataset.s)});
@@ -191,32 +183,23 @@ $('next').onclick=()=>{wk=addD(wk,7);slots={};render();load()};
 $('today').onclick=()=>{wk=monday(new Date());slots={};render();load()};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('disc').value);$('copied').textContent='คัดลอกแล้ว'}catch(_){$('disc').select();$('copied').textContent='เลือกข้อความให้แล้ว กด Ctrl+C / ⌘C'}};
 
-$('login').addEventListener('submit',async e=>{e.preventDefault();const p=$('pass').value;if(!p)return;
-  say('กำลังตรวจรหัส…');
-  try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'check',pass:p,week:key(wk)})}).then(x=>x.json());
-    if(!r.ok)throw new Error(r.error);
-    pass=p;ls.set('dmcal-pass',p);$('pass').value='';apply(r);say('เข้าโหมด DM แล้ว')}
-  catch(err){say(ERR[err.message]||'ตรวจรหัสไม่สำเร็จ',true)}});
-$('out').onclick=()=>{pass='';ls.set('dmcal-pass','');render();say('ออกจากโหมด DM แล้ว')};
-
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('newName').value.trim();if(!n)return;
-  $('newName').value='';say('กำลังเพิ่มชื่อ…');post({action:'addDm',name:n},'เพิ่มชื่อแล้ว')});
+  $('newName').value='';say('กำลังเพิ่มชื่อ…');post({act:'add',name:n},'เพิ่มชื่อแล้ว')});
 $('dmList').addEventListener('change',e=>{const i=e.target.closest('input[data-id]');if(!i)return;
   const n=i.value.trim(),d=dms.find(x=>x.id===i.dataset.id);
-  if(n&&d&&n!==d.name){say('กำลังเปลี่ยนชื่อ…');post({action:'renameDm',id:d.id,name:n},'เปลี่ยนชื่อแล้ว')}});
+  if(n&&d&&n!==d.name){say('กำลังเปลี่ยนชื่อ…');post({act:'rename',id:d.id,name:n},'เปลี่ยนชื่อแล้ว')}});
 $('dmList').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)return;
   if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='ยืนยันลบ';setTimeout(()=>{b.classList.remove('sure');b.textContent='ลบ'},4000);return}
-  say('กำลังลบ…');post({action:'delDm',id:b.dataset.id},'ลบชื่อแล้ว')});
+  say('กำลังลบ…');post({act:'drop',id:b.dataset.id},'ลบชื่อแล้ว')});
 $('dmList').addEventListener('focusout',()=>setTimeout(renderDms,0));
 
+ls.set('dmcal-pass',''); // ลบรหัสแบบเดิมที่เคยจำไว้ในเบราว์เซอร์
 render();
-if(!API){
-  say('ยังไม่ได้ตั้งค่าที่เก็บข้อมูล: ใส่ Web app URL ของ Apps Script ใน calendar/config.js (ดู README)',true);
-}else{
-  load();
-  setInterval(()=>{if(!document.hidden&&!busy)load(true)},60000);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load(true)});
-}
+user=await ready;dm=!!user?.dm;
+if(user&&!dm)$('loginWhy').textContent='บัญชี '+user.name+' ไม่มี role Halcyon DM ถ้าเพิ่งได้ role ให้เข้าสู่ระบบใหม่';
+render();load();
+setInterval(()=>{if(!document.hidden&&!busy)load(true)},60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!busy)load(true)});
 }
 </script>
 </body>

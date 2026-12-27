@@ -9,7 +9,7 @@
 | หน้า | ทำอะไร | ใครเปิดได้ |
 |---|---|---|
 | `/` | Encounter Builder, Initiative, กฎ, ค้นหาและสุ่ม | ทุกคน |
-| `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างใช้รหัส DM |
+| `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างต้องมี role Halcyon DM |
 | `rebuild/` | คิวและหน้าตรวจ Rebuild | role Halcyon DM |
 | `post/` | ให้ Tally เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน | role Halcyon DM |
 | `system/` | ตรวจระบบและทดสอบเขียน Sheet | role Halcyon DM |
@@ -36,19 +36,9 @@
 
 ## ปฏิทินวันว่าง DM (`calendar/`)
 หน้าแยก `https://paxbuked.github.io/halcyon-dmtools/calendar/` ให้ DM ลงช่วงว่าง (เช้า / บ่าย / ค่ำ) ตามวันที่จริงทีละสัปดาห์ ทุกคนเปิดดูได้โดยไม่ต้องมีบัญชี เห็นว่าแต่ละช่วงมี DM ว่างกี่คน และกดคัดลอกข้อความสรุปไปโพสต์ Discord ได้
-- คนทั่วไปดูได้อย่างเดียว DM ต้องใส่รหัส DM (รหัสเดียวใช้ร่วมกัน) ก่อนถึงจะลงวันว่าง เพิ่ม/แก้/ลบชื่อ DM ได้ เบราว์เซอร์จะจำรหัสไว้จนกด "ออกจากโหมด DM"
-- ข้อมูลเก็บใน Google Sheet ผ่าน Apps Script (`apps-script/Code.gs`) เปิดชีตดูหรือแก้ตรง ๆ ได้ หน้าเว็บดึงข้อมูลใหม่ทุก 1 นาที
-- รหัส DM กันมือบอนได้ระดับพื้นฐานเท่านั้น ถ้ารหัสหลุดให้เปลี่ยนที่ Script Properties
-
-### ตั้งค่าที่เก็บข้อมูล (ทำครั้งเดียว ประมาณ 5 นาที)
-1. สร้าง Google Sheet ใหม่ (ตั้งชื่ออะไรก็ได้ เช่น `Halcyon DM Calendar`)
-2. ในชีต เมนู **Extensions → Apps Script** ลบโค้ดเดิมใน `Code.gs` แล้ววางโค้ดทั้งหมดจาก `apps-script/Code.gs` → กด Save
-3. แถบซ้าย **Project Settings** (รูปเฟือง) → เลื่อนลงหา **Script Properties** → Add script property: Property = `DM_PASSWORD` / Value = รหัสที่จะให้ DM ใช้ → Save
-4. มุมขวาบน **Deploy → New deployment** → กดรูปเฟืองเลือก **Web app** → Execute as: **Me** / Who has access: **Anyone** → Deploy → กด Authorize แล้วอนุญาตด้วยบัญชี Google ของคุณ (ถ้าขึ้นว่า "Google hasn't verified this app" ให้กด Advanced → Go to ... (unsafe) ได้ เพราะเป็นสคริปต์ของคุณเอง)
-5. คัดลอก **Web app URL** (ลงท้ายด้วย `/exec`) ไปใส่ใน `calendar/config.js` ตรง `window.DMCAL_API = '...'` แล้ว commit
-6. เปิดหน้า `calendar/` → ใส่รหัส DM → เพิ่มชื่อ DM ทุกคนในกล่อง "รายชื่อ DM"
-
-ถ้าแก้ `Code.gs` ทีหลัง: Deploy → **Manage deployments** → แก้ deployment เดิม → Version: New version (URL เดิมใช้ต่อได้ ไม่ต้องแก้ config.js)
+- ทุกคนดูได้โดยไม่ต้องล็อกอิน คนที่มี role Halcyon DM เข้าสู่ระบบด้วย Discord แล้วลงวันว่าง เพิ่ม แก้ และลบชื่อ DM ได้ (ไม่มีรหัสผ่านแล้ว)
+- ข้อมูลเก็บใน Google Sheet "Halcyon DM Calendar" อ่านและเขียนผ่าน Worker ของ `halcyon-desk` (`worker/calendar.js`, `CALENDAR_SHEET` ใน wrangler.toml) ต้องแชร์ Sheet ให้บัญชีบอทเป็น Editor / เปิดชีตแก้ตรง ๆ ได้ แต่ห้ามเปลี่ยนชื่อแท็บและลำดับคอลัมน์
+- หน้าเว็บดึงข้อมูลใหม่ทุก 1 นาที
 
 ## ขึ้น GitHub Pages (ทำครั้งเดียว)
 1. สร้าง repo ใหม่บน GitHub เช่น `halcyon-dmtools` (Public)

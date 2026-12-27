@@ -1,7 +1,7 @@
 // ตรวจว่า Tally ต่อกับทุกระบบครบ และทดสอบเขียน Sheet (Worker ของ halcyon-desk เป็นคนตรวจ)
-import { gate, esc } from '../js/shell.js';
+import { gate, esc } from '../js/shell.js?v=2';
 const DESK = new URL('../../halcyon-desk/', location.href).href, app = document.getElementById('app');
-const NAME = { notion: 'ทะเบียนตัวละคร (Notion)', key: 'บัญชีบอทของ Google', sheets: 'Google Sheets API', drive: 'Google Drive API', rebuild: 'คำขอ Rebuild (Notion)', tally: 'Webhook ของ Tally (forum ตัวละคร)', atlas: 'เมืองและสถานที่ของ Halcyon Atlas (Notion)', atlasNotes: 'โน้ตลับของ Halcyon Atlas (D1)' };
+const NAME = { notion: 'ทะเบียนตัวละคร (Notion)', key: 'บัญชีบอทของ Google', sheets: 'Google Sheets API', drive: 'Google Drive API', rebuild: 'คำขอ Rebuild (Notion)', tally: 'Webhook ของ Tally (forum ตัวละคร)', atlas: 'เมืองและสถานที่ของ Halcyon Atlas (Notion)', atlasNotes: 'โน้ตลับของ Halcyon Atlas (D1)', calendar: 'ปฏิทินวันว่าง DM (Google Sheet)' };
 const input = t => `<input name="link" type="url" required placeholder="ลิงก์ Google Sheets ของไฟล์ทดสอบ" aria-label="${t}">`;
 async function check(call, MSG) {
   const box = document.getElementById('checks'); box.innerHTML = '<p class="muted">กำลังตรวจ…</p>';

@@ -1,42 +1,36 @@
-// ย้ายมาจาก dm.html ของ Character Builder (27 ธ.ค. 2026) การ์ดและแท็กใช้โค้ดเดียวกับ card.html ของ Builder จึงโหลดจากที่นั่น
-import { gate } from '../js/shell.js?v=3';
-const BUILDER = new URL('../../Halcyon-Chronicle-Character-Builder/', location.href).href, app = document.getElementById('app');
-const $ = (s) => document.querySelector(s);
-const idOf = (u) => (String(u).match(/\/d\/([\w-]{20,})/) || String(u).match(/^([\w-]{20,})$/) || [])[1];
-const cell = async (id, a1) => {
-  const r = await fetch(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&headers=0&sheet=v2.1&range=${a1}`);
-  if (!r.ok) throw new Error('http ' + r.status);
-  const t = await r.text(); if (/<html/i.test(t)) throw new Error('private');
-  return t.trim().replace(/^"|"$/g, '').replace(/""/g, '"').trim();
-};
-const classOnly = (s) => s.split('/').map((x) => x.trim().replace(/\s+\d+$/, '')).filter(Boolean).join(' / ');
-
+// เปิดโพสต์ให้ตัวละครใหม่: Worker ของ halcyon-desk ตรวจ role แล้วโพสต์และลงทะเบียนเอง (worker/card.js) หน้านี้ส่งแค่ลิงก์กับผู้เล่น
+import { gate, esc } from '../js/shell.js?v=3';
+const DESK = new URL('../../halcyon-desk/', location.href).href, app = document.getElementById('app'), $ = i => document.getElementById(i);
 if (await gate(app, 'เปิดโพสต์ให้ตัวละคร')) {
-  const [{ CONFIG }, { headerEmbed, playerLine, forumTags }] = await Promise.all([import(BUILDER + 'js/config.js'), import(BUILDER + 'js/header.js')]);
-  app.replaceChildren($('#page').content.cloneNode(true));
-  let last = null, turn = 0;
-  const build = (v, url) => [`**Class:** ${classOnly(v.T5)}`, `**[Character Sheet](${url})**`, `**Background:** ${v.AJ11}`, `**Gender:** ${v.C150}`, `**Race:** ${v.T7}`, `**Age:** ${v.C148}`, playerLine($('#player').value, v.AE5)].join('\n');
-  const fillTally = () => {
-    if (!last) return;
-    const f = $('#tallyForm'), img = $('#img').value.trim(), set = (n, v) => { f.querySelector(`input[name="${n}"]`).value = v; }; f.setAttribute('action', CONFIG.loreUrl);
-    set('name', last.v.C6); set('content', playerLine($('#player').value, last.v.AE5)); set('embed', JSON.stringify(headerEmbed(img ? { ...last.v, C176: img } : last.v, last.id)));
-    set('tags', forumTags(last.v).join(',')); set('cardUrl', `${BUILDER}card.html?s=${last.id}`); // ลิงก์ให้ผู้เล่นอัปเดตการ์ดเอง
-    $('#tallyBtn').disabled = !CONFIG.loreUrl;
-  };
-  const clear = () => { last = null; turn++; $('#tallyBtn').disabled = true; $('#title').value = $('#out').value = $('#st').textContent = ''; };
-  $('#url').oninput = clear; // เปลี่ยนลิงก์แล้วต้องอ่านใหม่ กันโพสต์ตัวละครตัวก่อน
-  $('#go').onclick = async () => {
-    const id = idOf($('#url').value.trim()); clear(); const n = turn;
-    if (!id) { $('#st').textContent = 'ลิงก์ไม่ถูกต้อง'; return; }
-    $('#st').textContent = 'กำลังอ่าน Sheet…';
+  const [{ call }, { cardLook }] = await Promise.all([import(DESK + 'js/api.js'), import(DESK + 'js/cardview.js')]);
+  app.replaceChildren($('page').content.cloneNode(true));
+  let info = null, busy = false, turn = 0;
+  const say = (t, bad) => { $('st').textContent = t; $('st').style.color = bad ? 'var(--bad)' : ''; }, base = () => ({ link: $('url').value.trim(), img: $('img').value.trim() });
+  const clear = () => { turn++; info = null; $('next').hidden = true; $('done').textContent = ''; say(''); };
+  $('url').oninput = $('img').oninput = clear; // เปลี่ยนลิงก์แล้วต้องอ่านใหม่ กันโพสต์ตัวละครตัวก่อน
+  const pick = () => { const p = info.players.find(x => x.uid === $('who').value); $('new').hidden = !!p; $('uid').value = p ? p.uid : $('who').value === 'new' ? info.uid : ''; $('player').value = p ? p.player : ''; $('send').disabled = !$('who').value; };
+  $('go').onclick = async () => {
+    if (busy) return; clear(); const n = turn; say('กำลังอ่าน Sheet…');
     try {
-      const keys = ['C6', 'T5', 'T7', 'AJ11', 'C148', 'C150', 'AE5', 'F148', 'I148', 'L148', 'F150', 'I150', 'L150', 'C176', 'I176'], vals = await Promise.all(keys.map((k) => cell(id, k))); if (n !== turn) return;
-      const v = Object.fromEntries(keys.map((k, i) => [k, vals[i]])); last = { v, id, url: `https://docs.google.com/spreadsheets/d/${id}/edit?gid=359784640#gid=359784640` };
-      $('#title').value = v.C6; $('#out').value = build(v, last.url); fillTally(); $('#st').textContent = `อ่าน ${v.C6 || 'Sheet'} แล้ว กดให้ Tally สร้างโพสต์ได้เลย`;
-    } catch { if (n === turn) $('#st').textContent = 'อ่าน Sheet ไม่ได้ ตรวจว่า Sheet แชร์เป็น Anyone with the link (Viewer) แล้ว'; }
+      const x = await call('POST', '/posts', { ...base(), look: true }); if (n !== turn) return; info = x;
+      const known = x.players.some(p => p.uid === x.uid); $('look').innerHTML = cardLook(x.embed);
+      $('who').innerHTML = `<option value="">— เลือกผู้เล่น —</option>${x.players.sort((a, b) => a.player.localeCompare(b.player)).map(p => `<option value="${esc(p.uid)}">${esc(p.player)}</option>`).join('')}<option value="new">ผู้เล่นใหม่ (ยังไม่มีตัวละครในทะเบียน)</option>`;
+      $('who').value = known ? x.uid : x.uid ? 'new' : ''; pick(); $('next').hidden = false;
+      say(`อ่าน ${x.name} แล้ว ${known ? 'เลือกผู้เล่นให้จากบัญชีที่สร้าง Sheet ตรวจอีกครั้งก่อนเปิดโพสต์' : 'เลือกผู้เล่นแล้วเปิดโพสต์ได้เลย'}${x.is21 ? '' : ' (Sheet นี้ไม่ใช่ GSheet 2.1)'}`);
+    } catch (e) { if (n === turn) say(e.message, true); }
   };
-  $('#player').oninput = () => { if (last) { $('#out').value = build(last.v, last.url); fillTally(); } };
-  $('#img').oninput = fillTally;
-  const copy = (sel, b) => navigator.clipboard.writeText($(sel).value).then(() => { const o = b.textContent; b.textContent = '✔ คัดลอกแล้ว'; setTimeout(() => { b.textContent = o; }, 1500); });
-  $('#copy').onclick = (e) => copy('#out', e.target); $('#copyTitle').onclick = (e) => copy('#title', e.target);
+  const send = async thread => {
+    if (busy || !info) return; busy = true; const b = { ...base(), uid: $('uid').value.trim(), player: $('player').value.trim(), ...(thread ? { thread } : {}) }; $('send').disabled = true; $('done').textContent = 'กำลังเปิดโพสต์…';
+    for (const i of ['url', 'img', 'who', 'uid', 'player', 'go']) $(i).disabled = true;
+    try {
+      const x = await call('POST', '/posts', b);
+      $('done').innerHTML = `✓ เปิดโพสต์ให้ ${esc(x.name)} แล้ว <a href="${esc(x.url)}" target="_blank" rel="noopener">เปิดใน Discord</a>${x.links ? '' : '<br>⚠ ยังไม่ได้ใส่ลิงก์บนหัวโพสต์ ให้ผู้เล่นกดอัปเดตการ์ดใน Halcyon Desk'}${x.saved ? '<br>เพิ่มลงทะเบียนแล้ว' : '<br>⚠ ลงทะเบียนใน Notion ไม่สำเร็จ <button id="again">ลงทะเบียนอีกครั้ง</button>'}`;
+      if (x.saved) $('next').hidden = true; else $('again').onclick = () => { busy = false; send(x.thread); };
+    } catch (e) {
+      const unsure = ['post_unsure', 'network'].includes(e.code); $('done').textContent = '✕ ' + (unsure ? 'ไม่ได้รับคำตอบ อาจเปิดโพสต์ไปแล้ว ดูใน forum ตัวละครก่อนกดอีกครั้ง' : e.message);
+      $('send').disabled = false; if (thread) { const a = document.createElement('button'); a.textContent = 'ลงทะเบียนอีกครั้ง'; a.onclick = () => send(thread); $('done').append(' ', a); $('send').disabled = true; }
+    }
+    busy = false; for (const i of ['url', 'img', 'who', 'uid', 'player', 'go']) $(i).disabled = false;
+  };
+  $('who').onchange = pick; $('send').onclick = () => send();
 }

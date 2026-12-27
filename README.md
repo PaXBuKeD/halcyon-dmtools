@@ -15,8 +15,8 @@
 | `system/` | ตรวจระบบและทดสอบเขียน Sheet | role Halcyon DM |
 
 - ล็อกอิน Discord ใช้ Worker ของ `halcyon-desk` (`?to=dm` กลับมาที่ `DM_URL` ใน wrangler.toml) ล็อกอินร่วมกับ Halcyon Desk, Character Builder และ Halcyon Atlas
-- `rebuild/` และ `system/` โหลดโมดูลจาก `/halcyon-desk/js/` ส่วน `post/` โหลด `config.js` กับ `header.js` จาก `/Halcyon-Chronicle-Character-Builder/js/` จึงไม่มีสำเนากฎให้ซิงก์ แต่ห้ามเปลี่ยนชื่อไฟล์หรือ export ที่ใช้โดยไม่แก้ที่นี่ด้วย
-- ลองในเครื่อง: วาง 3 repo ไว้ในโฟลเดอร์เดียวกัน แล้วเปิดเว็บเซิร์ฟเวอร์ที่โฟลเดอร์แม่
+- `rebuild/`, `system/` และ `post/` โหลดโมดูลจาก `/halcyon-desk/js/` จึงไม่มีสำเนากฎให้ซิงก์ แต่ห้ามเปลี่ยนชื่อไฟล์หรือ export ที่ใช้โดยไม่แก้ที่นี่ด้วย
+- ลองในเครื่อง: วาง repo นี้กับ halcyon-desk ไว้ในโฟลเดอร์เดียวกัน แล้วเปิดเว็บเซิร์ฟเวอร์ที่โฟลเดอร์แม่
 
 ## มีอะไรบ้าง
 - **Encounter Builder** ใส่ปาร์ตี้ (จำนวนคน × Level) เลือกมอน ดูงบ XP แบบ Dungeon Master's Guide (2024) Low / Moderate / High

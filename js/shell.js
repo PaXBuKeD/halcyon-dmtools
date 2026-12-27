@@ -1,0 +1,55 @@
+// เมนูรวมและล็อกอิน Discord ของเว็บ DM ใช้ทุกหน้า ล็อกอินร่วมกับ Halcyon Desk, Character Builder และ Halcyon Atlas (hd_token)
+export const API = 'https://halcyon-desk.momlalalove.workers.dev';
+export const ROOT = new URL('../', import.meta.url).href;
+const get = (s, k) => { try { return s.getItem(k); } catch { return null; } }, set = (s, k, v) => { try { v == null ? s.removeItem(k) : s.setItem(k, v); } catch { /* เบราว์เซอร์ไม่ให้เก็บ */ } };
+export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const PAGES = [['tools', 'เครื่องมือ', ''], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['calendar', 'ปฏิทิน DM', 'calendar/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/'], ['system', 'ตรวจระบบ', 'system/']];
+
+export async function call(path) {
+  const t = get(localStorage, 'hd_token'); let r, j;
+  try { r = await fetch(API + path, { headers: t ? { Authorization: 'Bearer ' + t } : {} }); j = await r.json(); } catch { throw Object.assign(new Error('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'), { code: 'network' }); }
+  if (!r.ok) { if (j.error === 'login') set(localStorage, 'hd_token', null); throw Object.assign(new Error('อ่านข้อมูลไม่ได้ ลองใหม่อีกครั้ง'), { code: j.error }); }
+  return j;
+}
+export function login() {
+  const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  set(sessionStorage, 'dm_n', n); set(sessionStorage, 'dm_back', location.href); location.href = `${API}/auth/login?n=${n}&to=dm`;
+}
+const logout = () => { set(localStorage, 'hd_token', null); location.reload(); };
+let note = '';
+/** Discord พากลับมาหน้าแรกพร้อม #token=…&n=… แล้วส่งต่อไปหน้าที่กดล็อกอิน */
+function takeLogin() {
+  const q = new URLSearchParams(location.hash.slice(1)), token = q.get('token'), err = q.get('err'); if (!token && !err) return false;
+  const n = get(sessionStorage, 'dm_n'), back = get(sessionStorage, 'dm_back') || ''; set(sessionStorage, 'dm_n', null); set(sessionStorage, 'dm_back', null);
+  history.replaceState(null, '', location.pathname);
+  if (token && n && q.get('n') === n) set(localStorage, 'hd_token', token);
+  else set(sessionStorage, 'dm_note', { not_member: 'บัญชี Discord นี้ยังไม่ได้อยู่ในเซิร์ฟเวอร์ Halcyon', cancel: 'ยกเลิกการเข้าสู่ระบบแล้ว' }[err] || 'เข้าสู่ระบบไม่สำเร็จ ลองอีกครั้ง');
+  if (back.startsWith(ROOT)) { if (new URL(back).pathname !== location.pathname) { location.replace(back); return true; } history.replaceState(null, '', back); }
+  return false;
+}
+const site = document.getElementById('site');
+let me = null, count = 0, offline = false;
+function draw() {
+  if (!site) return; const here = site.dataset.page;
+  if ('dmOnly' in site.dataset) site.hidden = !me?.dm; // ปฏิทินมีผู้เล่นเปิดดูด้วย เมนูขึ้นเฉพาะ DM
+  site.innerHTML = `<div class="site-in"><a class="site-mark" href="${ROOT}">Halcyon <b>DM</b></a><nav class="site-nav" aria-label="เมนูเว็บ DM">${PAGES.map(([k, t, u]) => `<a href="${esc(new URL(u, ROOT).href)}"${k === here ? ' aria-current="page"' : ''}${k === 'atlas' ? ' target="_blank" rel="noopener"' : ''}>${t}${k === 'rebuild' && count ? `<i aria-label="รอตรวจ ${count} คำขอ">${count}</i>` : ''}</a>`).join('')}</nav><div class="site-who">${me ? `${/^https:/.test(me.avatar || '') ? `<img src="${esc(me.avatar)}" alt="">` : ''}<span>${esc(me.name)}</span><button data-site="logout">ออก</button>` : '<button data-site="login">เข้าสู่ระบบ</button>'}</div></div>`;
+  const nav = site.querySelector('.site-nav'), on = nav.querySelector('[aria-current]'); if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+}
+export async function recount() { if (!me?.dm) return; try { count = (await call('/rebuilds')).list.length; draw(); } catch { /* ไม่ใช่ส่วนสำคัญ */ } }
+document.addEventListener('click', e => { const k = e.target.closest?.('[data-site]')?.dataset.site; if (k === 'login') login(); if (k === 'logout') logout(); if (k === 'reload') location.reload(); });
+
+const leaving = takeLogin(); note = get(sessionStorage, 'dm_note') || ''; if (!leaving) set(sessionStorage, 'dm_note', null);
+draw();
+/** ผู้ใช้ที่ล็อกอินอยู่ หรือ null */
+export const ready = leaving ? new Promise(() => {}) : (async () => {
+  if (get(localStorage, 'hd_token')) try { me = (await call('/me')).user; if (!me) set(localStorage, 'hd_token', null); } catch { offline = true; }
+  draw(); recount(); return me;
+})();
+/** หน้าที่เป็นงานจริงของ DM: คืนข้อมูล DM หรือแสดงปุ่มล็อกอินแล้วคืน null (สิทธิ์จริงตรวจซ้ำที่ Worker) */
+export async function gate(box, what) {
+  const u = await ready; if (u?.dm) return u;
+  box.innerHTML = offline ? '<div class="gate"><h1>เชื่อมต่อระบบไม่ได้</h1><p>ลองโหลดหน้าใหม่อีกครั้ง</p><button data-site="reload">โหลดหน้าใหม่</button></div>'
+    : u ? `<div class="gate"><h1>หน้านี้ใช้ได้เฉพาะ DM</h1><p>บัญชี ${esc(u.name)} ไม่มี role Halcyon DM ถ้าเพิ่งได้ role ให้เข้าสู่ระบบใหม่</p><button data-site="login">เข้าสู่ระบบใหม่</button></div>`
+      : `<div class="gate"><h1>${esc(what)}</h1><p>เข้าสู่ระบบด้วยบัญชี Discord ที่มี role Halcyon DM${note ? `<br><b role="alert">${esc(note)}</b>` : ''}</p><button data-site="login">เข้าสู่ระบบด้วย Discord</button></div>`;
+  return null;
+}

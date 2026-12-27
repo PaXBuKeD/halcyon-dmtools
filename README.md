@@ -3,6 +3,21 @@
 เว็บเครื่องมือ DM ของแคมเปญ The Halcyon Chronicles: Encounter Builder + DM Screen
 ข้อมูลกฎโหลดสดจาก GitHub ตอนเปิดเว็บ แล้วเก็บไว้ในเบราว์เซอร์ 7 วัน (ไม่มีข้อมูลจากหนังสือฝังอยู่ใน repo นี้)
 
+## เว็บ DM รวมทุกอย่าง
+เมนูบนสุดของทุกหน้ามาจาก `js/shell.js` (สไตล์ `css/shell.css`)
+
+| หน้า | ทำอะไร | ใครเปิดได้ |
+|---|---|---|
+| `/` | Encounter Builder, Initiative, กฎ, ค้นหาและสุ่ม | ทุกคน |
+| `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างใช้รหัส DM |
+| `rebuild/` | คิวและหน้าตรวจ Rebuild | role Halcyon DM |
+| `post/` | ให้ Tally เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน | role Halcyon DM |
+| `system/` | ตรวจระบบและทดสอบเขียน Sheet | role Halcyon DM |
+
+- ล็อกอิน Discord ใช้ Worker ของ `halcyon-desk` (`?to=dm` กลับมาที่ `DM_URL` ใน wrangler.toml) ล็อกอินร่วมกับ Halcyon Desk, Character Builder และ Halcyon Atlas
+- `rebuild/` และ `system/` โหลดโมดูลจาก `/halcyon-desk/js/` ส่วน `post/` โหลด `config.js` กับ `header.js` จาก `/Halcyon-Chronicle-Character-Builder/js/` จึงไม่มีสำเนากฎให้ซิงก์ แต่ห้ามเปลี่ยนชื่อไฟล์หรือ export ที่ใช้โดยไม่แก้ที่นี่ด้วย
+- ลองในเครื่อง: วาง 3 repo ไว้ในโฟลเดอร์เดียวกัน แล้วเปิดเว็บเซิร์ฟเวอร์ที่โฟลเดอร์แม่
+
 ## มีอะไรบ้าง
 - **Encounter Builder** ใส่ปาร์ตี้ (จำนวนคน × Level) เลือกมอน ดูงบ XP แบบ Dungeon Master's Guide (2024) Low / Moderate / High
 - **แปลงมอนเป็นคำสั่ง Avrae** ครบชุด:

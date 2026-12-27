@@ -195,17 +195,17 @@ function renderEnc() {
       ${e.roll ? `<button data-rr="${i}" title="ทอยใหม่">🎲 ${esc(e.hp.join(', '))}</button>` : ''}</div></div>
       <button data-sb="${esc(e.key)}" aria-label="ดู Stat">👁</button><button data-erm="${i}" aria-label="ลบ">✕</button></div>`;
   });
-  $('#enc').innerHTML = rows.length ? rows.join('') : '<p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p>';
+  $('#encList').innerHTML = rows.length ? rows.join('') : '<p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p>';
   renderAvrae(); calc(); renderSaved();
 }
-$('#enc').addEventListener('change', e => {
+$('#encList').addEventListener('change', e => {
   const t = e.target; if (t.dataset.e == null) return; const row = state.enc[t.dataset.e];
   if (t.dataset.f === 'count') { row.count = Math.max(1, Math.min(30, +t.value || 1)); if (row.roll) rerollHp(row); }
   else if (t.type === 'checkbox') { row[t.dataset.f] = t.checked; if (t.dataset.f === 'roll' && t.checked) rerollHp(row); }
   else row[t.dataset.f] = t.value.trim();
   save(); setTimeout(renderEnc);
 });
-$('#enc').addEventListener('click', e => {
+$('#encList').addEventListener('click', e => {
   const r = e.target.closest('[data-erm]'); if (r) { state.enc.splice(+r.dataset.erm, 1); save(); renderEnc(); }
   const rr = e.target.closest('[data-rr]'); if (rr) { rerollHp(state.enc[+rr.dataset.rr]); save(); renderEnc(); }
 });

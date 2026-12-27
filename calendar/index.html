@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/shell.css">
 <style>
 [hidden]{display:none!important}
 header{padding-bottom:14px}
@@ -44,10 +45,11 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
 </style>
 </head>
 <body>
+<div id="site" data-page="calendar" data-dm-only hidden></div>
 <header>
   <div class="top">
     <h1>Halcyon <span>ปฏิทินวันว่าง DM</span></h1>
-    <a href="../">◀ กลับ DM Tools</a>
+    <a href="../">เว็บ DM</a>
   </div>
   <div class="bar">
     <button id="prev">◀ ก่อน</button>
@@ -81,6 +83,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
     </section>
   </div>
 </main>
+<script type="module" src="../js/shell.js"></script>
 <script src="config.js?v=2"></script>
 <script>
 {

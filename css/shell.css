@@ -1,0 +1,15 @@
+/* แถบเมนูรวมของเว็บ DM ใช้ทุกหน้า (js/shell.js) ชื่อคลาสขึ้นต้นด้วย site- กันชนกับสไตล์ของแต่ละหน้า */
+#site{background:#120e0b;color:#cdbb98;font:600 15px/1.4 Sarabun,"Noto Sans Thai",system-ui,sans-serif;border-bottom:1px solid #3a3026;min-height:52px}
+#site[hidden]{display:none}
+.site-in{display:flex;align-items:center;gap:4px 20px;padding:0 max(3vw,14px);flex-wrap:wrap}
+.site-mark{font:700 18px "Bai Jamjuree",Sarabun,sans-serif;color:#f3e6cc;text-decoration:none;padding:12px 0;white-space:nowrap}.site-mark b{color:#e3793b}
+.site-nav{display:flex;gap:2px;overflow-x:auto;flex:1 1 auto;min-width:0;scrollbar-width:thin}
+.site-nav a{flex:none;color:#cdbb98;text-decoration:none;white-space:nowrap;padding:14px 11px 11px;border-bottom:3px solid transparent}
+.site-nav a:hover{color:#fff}.site-nav a[aria-current]{color:#fff;border-bottom-color:#e3793b}
+.site-nav i{font-style:normal;background:#e3793b;color:#1d1712;border-radius:99px;padding:0 7px;margin-left:6px;font-size:13px}
+.site-who{display:flex;align-items:center;gap:10px;white-space:nowrap}.site-who img{width:28px;height:28px;border-radius:50%}
+.site-who button,.gate button{font:inherit;cursor:pointer;min-height:36px;padding:5px 12px;border-radius:8px;border:1px solid #5a4936;background:#2c241c;color:#f3e6cc}
+.site-who button:hover{border-color:#e3793b}
+#site a:focus-visible,#site button:focus-visible{outline:2px solid #e0b04a;outline-offset:-2px}
+.gate{max-width:560px;padding:32px 0}.gate p{margin:10px 0 18px}.gate button{min-height:44px;padding:8px 18px;background:#b4521f;border-color:#b4521f;color:#fff;font-weight:600}
+@media(max-width:760px){.site-in{gap:0 12px}.site-mark{padding:9px 0 3px}.site-who{margin-left:auto}.site-nav{order:3;flex-basis:100%}.site-nav a{padding:10px 10px 8px}.site-who img{display:none}}

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>เปิดโพสต์ตัวละคร · Halcyon DM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/shell.css">
+<style>
+main{max-width:800px}label{display:block;margin:14px 0 0;font-weight:600}label small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+label input,label textarea{width:100%;margin-top:4px;font-weight:400}textarea{min-height:200px;font-family:ui-monospace,Consolas,monospace;font-size:14px}button{min-height:44px}.row{margin:12px 0}.card{margin-top:18px}
+</style>
+</head>
+<body>
+<div id="site" data-page="post"></div>
+<main id="app"><p class="muted">กำลังเปิด…</p></main>
+<template id="page">
+  <h1>เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน</h1>
+  <p class="muted">วางลิงก์ Sheet ที่แชร์แบบ Anyone with the link เว็บจะอ่านข้อมูลแล้วให้ Tally เปิดโพสต์ใน forum ตัวละคร</p>
+  <label>ลิงก์ Google Sheet ของตัวละคร <input id="url" placeholder="https://docs.google.com/spreadsheets/d/..."></label>
+  <label>Player <small>ใส่ User ID ของ Discord เพื่อให้แท็กเด้งจริง (คลิกขวาที่ชื่อผู้เล่น → Copy User ID ต้องเปิด Developer Mode ใน Settings → Advanced) หรือพิมพ์ชื่อเฉย ๆ ก็ได้</small><input id="player" placeholder="123456789012345678 หรือ valennite"></label>
+  <label>ลิงก์ภาพตัวละคร (ไม่บังคับ) <small>ใส่แล้วใช้ภาพนี้ก่อนภาพใน Sheet</small><input id="img" placeholder="https://i.imgur.com/....png"></label>
+  <div class="row"><button class="pri" id="go">อ่าน Sheet</button><span id="st" class="muted" role="status"></span></div>
+  <section class="card">
+    <h2>ให้ Tally สร้างโพสต์</h2>
+    <p>ชื่อโพสต์คือชื่อตัวละคร หัวโพสต์เป็นการ์ดตัวละครพร้อมลิงก์ให้ผู้เล่นกดอัปเดตการ์ดจาก Sheet เอง</p>
+    <form id="tallyForm" method="post" target="_blank" accept-charset="UTF-8">
+      <input type="hidden" name="action" value="newpost"><input type="hidden" name="name"><input type="hidden" name="content"><input type="hidden" name="embed"><input type="hidden" name="tags"><input type="hidden" name="cardUrl"><input type="hidden" name="guild" value="1544425759861375116">
+      <button class="pri" id="tallyBtn" type="submit" disabled>🦅 ให้ Tally สร้างโพสต์</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>หรือคัดลอกไปโพสต์เอง</h2>
+    <label>ชื่อโพสต์ (ชื่อตัวละคร) <input id="title" readonly></label>
+    <div class="row"><button id="copyTitle">📋 คัดลอกชื่อโพสต์</button></div>
+    <label>ข้อความ <textarea id="out"></textarea></label>
+    <div class="row"><button id="copy">📋 คัดลอกข้อความ</button></div>
+  </section>
+</template>
+<script type="module" src="app.js"></script>
+</body>
+</html>

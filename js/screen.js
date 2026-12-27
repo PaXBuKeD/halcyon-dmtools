@@ -84,8 +84,8 @@ export function campaign() {
       <li><a href="${NOTION('429924cae7f881f08f62f6b9a82248d9')}" target="_blank" rel="noopener">D02 รางวัลและของจากภารกิจ</a></li>
       <li><a href="${NOTION('429924cae7f881a99acef210f9908815')}" target="_blank" rel="noopener">D03 ตรวจ Sheet</a></li>
       <li><a href="${NOTION('429924cae7f8810ebc25fea52a556670')}" target="_blank" rel="noopener">D04 DM Reward</a></li>
-      <li><a href="https://paxbuked.github.io/halcyon-desk/#/rebuilds" target="_blank" rel="noopener">ตรวจคำขอ Rebuild (Halcyon Desk)</a></li>
-      <li><a href="https://paxbuked.github.io/Halcyon-Chronicle-Character-Builder/dm.html" target="_blank" rel="noopener">ให้ Tally เปิด thread ให้ Character ที่ผ่านการตรวจ</a></li>
+      <li><a href="rebuild/">ตรวจคำขอ Rebuild</a></li>
+      <li><a href="post/">ให้ Tally เปิด thread ให้ Character ที่ผ่านการตรวจ</a></li>
       <li><a href="${NOTION('416924cae7f8801c993cf5ab55f96d26')}" target="_blank" rel="noopener">หน้าแรก Compendium</a></li></ul>`)
   ].join('');
 }

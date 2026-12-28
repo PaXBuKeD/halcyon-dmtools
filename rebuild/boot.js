@@ -8,6 +8,6 @@
     const map = JSON.parse(d.querySelector('script[type=importmap]').textContent).imports, s = document.createElement('script');
     document.getElementById('desk-css').href = abs(d.querySelector('link[rel=stylesheet][href^=css]').getAttribute('href'));
     s.type = 'importmap'; s.textContent = JSON.stringify({ imports: Object.fromEntries(Object.entries(map).map(([k, v]) => [abs(k), abs(v)])) }); document.head.append(s);
-    const m = document.createElement('script'); m.type = 'module'; m.src = 'app.js?v=4'; document.body.append(m);
+    const m = document.createElement('script'); m.type = 'module'; m.src = 'app.js?v=5'; document.body.append(m);
   } catch (e) { console.error(e); document.getElementById('app').innerHTML = '<h1>เปิดหน้าตรวจ Rebuild ไม่ได้</h1><p>โหลดไฟล์จาก Halcyon Desk ไม่สำเร็จ ลองโหลดหน้าใหม่</p>'; }
 })();

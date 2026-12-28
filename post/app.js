@@ -24,7 +24,7 @@ if (await gate(app, 'เปิดโพสต์ให้ตัวละคร')
     for (const i of ['url', 'img', 'who', 'uid', 'player', 'go']) $(i).disabled = true;
     try {
       const x = await call('POST', '/posts', b);
-      $('done').innerHTML = `✓ เปิดโพสต์ให้ ${esc(x.name)} แล้ว <a href="${esc(x.url)}" target="_blank" rel="noopener">เปิดใน Discord</a>${x.links ? '' : '<br>⚠ ยังไม่ได้ใส่ลิงก์บนหัวโพสต์ ให้ผู้เล่นกดอัปเดตการ์ดใน Halcyon Desk'}${x.saved ? '<br>เพิ่มลงทะเบียนแล้ว' : '<br>⚠ ลงทะเบียนใน Notion ไม่สำเร็จ <button id="again">ลงทะเบียนอีกครั้ง</button>'}`;
+      $('done').innerHTML = `✓ เปิดโพสต์ให้ ${esc(x.name)} แล้ว <a href="${esc(x.url)}" target="_blank" rel="noopener">เปิดใน Discord</a>${x.links ? '' : '<br>⚠ ยังไม่ได้ใส่ลิงก์บนหัวโพสต์ ให้ผู้เล่นกด "แก้ไขหัวโพสต์และลิงก์ Sheet" ใน Halcyon Desk'}${x.saved ? '<br>เพิ่มลงทะเบียนแล้ว' : '<br>⚠ ลงทะเบียนใน Notion ไม่สำเร็จ <button id="again">ลงทะเบียนอีกครั้ง</button>'}`;
       if (x.saved) $('next').hidden = true; else $('again').onclick = () => { busy = false; send(x.thread); };
     } catch (e) {
       const unsure = ['post_unsure', 'network'].includes(e.code); $('done').textContent = '✕ ' + (unsure ? 'ไม่ได้รับคำตอบ อาจเปิดโพสต์ไปแล้ว ดูใน forum ตัวละครก่อนกดอีกครั้ง' : e.message);

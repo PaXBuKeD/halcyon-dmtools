@@ -20,10 +20,13 @@ const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u03
 /* ---------- ข้อมูล ---------- */
 let posts = [], adds = [], world = [], missing = [], worldOn = false, all = new Map(), pins = new Map();
 const F = { q: '', tags: new Set(), src: 'all', sort: 'new', n: 48 };
+/** หมุดของ Atlas ที่ยังไม่มีแถวใน Notion ใช้ ref "s:<ชื่อในลิงก์>" พอมีแถวแล้วของที่เขียนไว้ย้ายไปอยู่กับแถวนั้นเอง */
 function index() {
+  const row = new Map(world.filter(w => w.tag === 'Location' && !w.pin).map(w => ['s:' + slug(w.title), 'n:' + w.id])), to = r => row.get(r) || r;
+  for (const a of adds) a.ref = to(a.ref); for (const p of posts) p.links = [...new Set(p.links.map(to))];
   const by = new Map(); for (const a of adds) by.set(a.ref, [...(by.get(a.ref) || []), a]);
   const item = (ref, x, more) => { const l = by.get(ref) || [], o = { ref, ...x, ...more, adds: l }; o.name = norm(`${x.title} ${x.th}`); o.find = norm([x.title, x.th, o.tags.join(' '), x.sub, x.body, ...(x.facts || []).flat(), ...l.map(a => a.body)].join(' ')); return [ref, o]; };
-  all = new Map([...posts.map(p => item('p:' + p.id, p, {})), ...world.map(w => item('n:' + w.id, w, { world: true, tags: [w.tag], imgs: w.img ? [w.img] : [], links: w.land ? ['n:' + w.land] : [], w: w.w === false ? null : w.w || pins.get(w.id) || null }))]);
+  all = new Map([...posts.map(p => item('p:' + p.id, p, {})), ...world.map(w => item(w.pin || 'n:' + w.id, w, { world: true, tags: [w.tag], imgs: w.img ? [w.img] : [], links: w.land ? ['n:' + w.land] : [], w: w.w === false ? null : w.w || pins.get(w.id) || null }))]);
 }
 const linkOf = ref => '#' + ref.replace(':', '-');
 async function load() {
@@ -32,7 +35,9 @@ async function load() {
 async function loadWorld() {
   const map = new Promise(ok => { const s = document.createElement('script'); s.src = ATLAS + 'data/places.js?v=5'; s.onload = s.onerror = ok; document.head.append(s); });
   try { const j = await call('/codex/setting'); world = j.list; missing = j.missing; } catch { missing = ['Deity', 'Land', 'Location']; }
-  await map; pins = new Map((window.ATLAS?.places || []).filter(p => p.id && p.w).map(p => [p.id, p.w])); worldOn = true; index();
+  await map; pins = new Map((window.ATLAS?.places || []).filter(p => p.id && p.w).map(p => [p.id, p.w])); const have = new Set(world.map(w => slug(w.title)));
+  world.push(...(window.ATLAS?.places || []).filter(p => !p.id && !have.has(slug(p.n))).map(p => ({ pin: 's:' + slug(p.n), id: '', title: p.n, th: p.th, tag: 'Location', sub: p.c, body: p.d, facts: [], w: p.w })));
+  worldOn = true; index();
 }
 
 /* ---------- รูป: รูปที่อัปโหลดต้องส่ง token จึงดึงผ่าน call แล้วค่อยใส่ใน img ---------- */
@@ -74,7 +79,7 @@ const prose = s => `<div class="prose">${s.split(/\n{2,}/).map(b => {
 }).join('')}</div>`;
 
 /* ---------- บอร์ด ---------- */
-const card = x => `<a class="nb" href="${linkOf(x.ref)}">${cover(x)}<div class="nb-in"><h2>${esc(x.title)}${x.th ? ` <span class="th">(${esc(x.th)})</span>` : ''}</h2><div class="tags">${x.tags.map(label).join('')}</div><p>${esc(x.body.replace(/\*\*|^\s*(#{1,3}|[-•])\s+/gm, ''))}</p><div class="nb-f"><span>${x.world ? `จาก Notion${x.sub ? ' · ' + esc(x.sub) : ''}` : `${esc(x.who)} · ${when(x.edited)}`}</span>${x.adds.length ? `<span>เพิ่มเติม ${x.adds.length}</span>` : ''}</div></div></a>`;
+const card = x => `<a class="nb" href="${linkOf(x.ref)}">${cover(x)}<div class="nb-in"><h2>${esc(x.title)}${x.th ? ` <span class="th">(${esc(x.th)})</span>` : ''}</h2><div class="tags">${x.tags.map(label).join('')}</div><p>${esc(x.body.replace(/\*\*|^\s*(#{1,3}|[-•])\s+/gm, ''))}</p><div class="nb-f"><span>${x.world ? `${x.pin ? 'จาก Atlas' : 'จาก Notion'}${x.sub ? ' · ' + esc(x.sub) : ''}` : `${esc(x.who)} · ${when(x.edited)}`}</span>${x.adds.length ? `<span>เพิ่มเติม ${x.adds.length}</span>` : ''}</div></div></a>`;
 const inSrc = x => F.src === 'all' || (F.src === 'dm' ? !x.world : x.world);
 function board() {
   document.title = 'สมุดบันทึก DM · Halcyon DM';
@@ -109,18 +114,18 @@ function page(x) {
   const out = x.links.map(r => all.get(r)).filter(Boolean), back = [...all.values()].filter(y => y !== x && !x.links.includes(y.ref) && y.links.includes(x.ref)), rel = [...out, ...back].sort((a, b) => !!a.world - !!b.world), RMAX = 12;
   app.innerHTML = `<a class="back" href="#">◀ กลับไปที่บอร์ด</a><div class="pg"><article>
     <h1>${esc(x.title)}${x.th ? ` <span class="th">(${esc(x.th)})</span>` : ''}</h1><div class="tags">${x.tags.map(label).join('')}</div>
-    <p class="by">${x.world ? `ข้อมูลจาก Notion ผู้เล่นเห็นส่วนนี้ได้ <a href="${NOTION}${x.id}" target="_blank" rel="noopener">เปิดใน Notion ↗</a>` : `เขียนโดย ${esc(x.who)} ${when(x.at)}${x.edited > x.at ? ` แก้ล่าสุด ${when(x.edited)}` : ''}`}</p>
+    <p class="by">${x.pin ? 'ข้อมูลจาก Atlas ผู้เล่นเห็นส่วนนี้ได้' : x.world ? `ข้อมูลจาก Notion ผู้เล่นเห็นส่วนนี้ได้ <a href="${NOTION}${x.id}" target="_blank" rel="noopener">เปิดใน Notion ↗</a>` : `เขียนโดย ${esc(x.who)} ${when(x.at)}${x.edited > x.at ? ` แก้ล่าสุด ${when(x.edited)}` : ''}`}</p>
     ${shots(x.imgs, x.title)}${x.body ? prose(x.body) : x.world ? '' : '<p class="muted">ยังไม่มีเนื้อหา</p>'}
     ${x.facts?.length ? `<dl class="fx">${x.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
     ${x.mine ? '<div class="act-row"><button data-do="edit">แก้โพสต์</button><button class="lnk bad" data-do="drop">ลบโพสต์</button></div>' : ''}
     <div id="note"></div>
-    <h2>DM เพิ่มเติม</h2><div id="adds">${x.adds.map(addBox).join('')}</div><div id="addf"></div></article>
+    <h2>DM เพิ่มเติม</h2>${x.tag === 'Location' ? '<p class="muted">ส่วนนี้และโพสต์ที่เชื่อมกับที่นี่ แสดงใน Atlas ให้ DM เห็นด้วย</p>' : ''}<div id="adds">${x.adds.map(addBox).join('')}</div><div id="addf"></div></article>
     <aside>${x.w && !x.imgs.length ? cover(x) : ''}${x.tag === 'Location' ? `<p><a href="${ATLAS}#${esc(slug(x.title))}" target="_blank" rel="noopener">เปิดใน Atlas ↗</a></p>` : ''}
     <h2>เชื่อมกับ</h2>${rel.length ? `<div class="rel">${rel.slice(0, RMAX).map(row).join('')}</div>${rel.length > RMAX ? '<button data-do="all-rel">ดูทั้งหมด ' + rel.length + ' เรื่อง</button>' : ''}` : '<p class="muted">ยังไม่ได้เชื่อมกับเรื่องอื่น</p>'}
     ${x.world ? '<div class="act-row"><button data-do="new-here">เขียนโพสต์ที่เชื่อมกับเรื่องนี้</button></div>' : ''}</aside></div>`;
   app.querySelector('[data-do="all-rel"]')?.addEventListener('click', e => { const b = e.target.previousElementSibling; b.innerHTML = rel.map(row).join(''); e.target.remove(); wake(b); });
   addForm($('addf'), { key: 'nb-add-' + x.ref, ref: x.ref }); wake(app);
-  if (x.tag === 'Location') call('/atlas/dm?key=' + x.id).then(n => { if (here === x && n.note && $('note')) $('note').innerHTML = `<h2>โน้ตลับใน Atlas</h2><p class="secret">${esc(n.note)}</p>`; }).catch(() => {});
+  if (x.tag === 'Location') call('/atlas/dm?key=' + (x.pin || x.id)).then(n => { if (here === x && n.note && $('note')) $('note').innerHTML = `<h2>โน้ตเดิมจาก Atlas</h2><p class="secret">${esc(n.note)}</p>`; }).catch(() => {});
 }
 const slug = n => n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); // ต้องตรงกับ slug ใน js/app.js ของ Atlas
 
@@ -217,11 +222,11 @@ function zoom(v) { let d = $('zoom'); if (!d) { d = document.createElement('dial
 /* ---------- เส้นทาง ---------- */
 let top0 = 0, was0 = '';
 function route() {
-  const h = location.hash.slice(1), m = /^([pn])-([a-z0-9]+)(-edit)?$/.exec(h), x = m && all.get(`${m[1]}:${m[2]}`), to = h === 'new' ? 'new' : m ? 'page' : 'board';
+  const h = location.hash.slice(1), m = /^([pns])-([a-z0-9-]+?)(-edit)?$/.exec(h), x = m && all.get(`${m[1]}:${m[2]}`), to = h === 'new' ? 'new' : m ? 'page' : 'board';
   if (was0 === 'board' && to !== 'board') top0 = scrollY; was0 = to; here = null;
   if (h === 'new') form(null);
   else if (m && x) { if (m[3] && x.mine) form(x); else page(x); }
-  else if (m && m[1] === 'n' && !worldOn) { app.innerHTML = '<p class="muted">กำลังดึงข้อมูลจาก Notion…</p>'; }
+  else if (m && m[1] !== 'p' && !worldOn) { app.innerHTML = '<p class="muted">กำลังดึงข้อมูลจาก Notion…</p>'; }
   else if (m) app.innerHTML = '<a class="back" href="#">◀ กลับไปที่บอร์ด</a><p>ไม่เจอเรื่องนี้ อาจถูกลบไปแล้ว</p>';
   else return board(), scrollTo(0, top0);
   scrollTo(0, 0);

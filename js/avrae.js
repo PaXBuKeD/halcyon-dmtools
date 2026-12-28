@@ -28,16 +28,19 @@ function resistArgs(m, prop, flag, notes) {
 }
 
 /* ---------- แยกการโจมตีจากข้อความ ---------- */
-function damageFrom(raw, cond) {
+function damageFrom(raw, cond, flat) {
   const parts = [];
-  const re = /\{@damage ([^}]+)\}\)?\s*([A-Za-z]+) damage/g;
+  // flat: นับดาเมจที่เป็นเลขตายตัวด้วย เฉพาะที่ขึ้นต้นผลหรือตามหลัง plus/and เช่น Bite ของ Bat (1 Piercing damage)
+  const T = '\\s*((?:[A-Za-z]+(?:, or |, | or ))*)([A-Za-z]+) damage', D = '\\{@damage ([^}]+)\\}\\)?';
+  const re = new RegExp(flat ? `(?:${D}|(?<=^\\s*|\\bplus |\\band )(\\d+) )${T}` : `${D}()${T}`, 'g');
   let x;
   while ((x = re.exec(raw))) {
     const before = raw.slice(Math.max(0, x.index - 25), x.index);
     if (/\bor\b[^,.;]*$/i.test(before) && parts.length) continue; // ทางเลือก เช่น ใช้สองมือ
-    const dice = x[1].replace(/\s+/g, '');
-    const type = x[2].toLowerCase();
+    const dice = (x[1] || x[2]).replace(/\s+/g, '');
+    const choice = (x[3] || '').toLowerCase().match(/[a-z]+/g)?.filter(t => DMG_TYPES.includes(t)) || [], type = choice[0] || x[4].toLowerCase(); // มีให้เลือกหลายแบบ = ใส่แบบแรก แล้วจดตัวเลือกไว้
     if (!DMG_TYPES.includes(type)) continue;
+    if (choice.length) cond?.push(`${[...choice, x[4].toLowerCase()].join('/')} (choose)`);
     const after = strip(raw.slice(re.lastIndex).split(/[.;]/)[0]);
     if (parts.length && /^\s*,?\s*(if|while|when|against|to a)\b/i.test(after) ) { cond?.push(`+${dice} ${type} ${after.trim().replace(/^,\s*/, '')}`); continue; }
     parts.push(/[+-]/.test(dice) ? `(${dice})[${type}]` : `${dice}[${type}]`);
@@ -55,7 +58,7 @@ export function parseAction(a) {
   if (hit) {
     const hitPart = raw.split(/\{@h\}/)[1] ?? raw;
     const cond = [];
-    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond);
+    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond, true);
     const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
     return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };
   }
@@ -64,7 +67,7 @@ export function parseAction(a) {
   if (dc && save) {
     const ab = save[1].slice(0, 3).toUpperCase();
     const failPart = raw.split(/\{@actSaveFail[^}]*\}/)[1] ?? raw;
-    const dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0]);
+    const dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0], null, true);
     const half = /half as much|half damage|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
     return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}`) };
   }
@@ -76,7 +79,14 @@ export function parseAction(a) {
 export function actionsOf(m) {
   const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA']];
   const out = [];
-  for (const [p, tagx] of groups) for (const a of asArr(m[p])) if (a && a.name) out.push({ ...parseAction(a), group: tagx });
+  const seen = new Set();
+  for (const [p, tagx] of groups) for (const a of asArr(m[p])) if (a && a.name) {
+    const x = { ...parseAction(a), group: tagx, title: strip(a.name), full: strip(rawText(a.entries)).trim(), recharge: (a.name.match(/\{@recharge ?(\d?)/) || [])[1] ?? '', day: +(strip(a.name).match(/(\d+)\/Day/i)?.[1] || 0) };
+    if (/\{@recharge/.test(a.name)) x.recharge = (x.recharge || '6') === '6' ? '6' : x.recharge + '–6';
+    x.title = x.title.replace(/\s*\((?:Recharge [^)]*|\d+\/Day)\)/i, '');
+    if (['attack', 'save', 'auto'].includes(x.kind) && x.dmg) { x.av = (tagx ? tagx + ': ' : '') + x.name; while (seen.has(x.av.toLowerCase())) x.av += "'"; seen.add(x.av.toLowerCase()); } // ชื่อท่าใน Avrae
+    out.push(x);
+  }
   return out;
 }
 
@@ -138,14 +148,10 @@ export function buildCommands(m, opt = {}) {
   }
 
   // effect: การโจมตีทีละท่า
-  const seen = new Set();
   for (const a of acts) {
-    if (!['attack', 'save', 'auto'].includes(a.kind) || !a.dmg) continue;
-    let nm = (a.group ? `${a.group}: ` : '') + a.name;
-    while (seen.has(nm.toLowerCase())) nm += "'";
-    seen.add(nm.toLowerCase());
+    if (!a.av) continue;
     const hit = a.kind === 'attack' ? a.hit : '';
-    lines.push(`!i effect ${q(target)} ${q(nm)} -attack "${hit}|${a.dmg}|${clean(a.text)}"`);
+    lines.push(`!i effect ${q(target)} ${q(a.av)} -attack "${hit}|${a.dmg}|${clean(a.text)}"`);
   }
   // effect: Save ที่ไม่ตรงสูตร
   for (const [ab, bonus] of saveFix) lines.push(`!i effect ${q(target)} ${q('Save ' + ab.toUpperCase())} -sb "${bonus}|${ab}"`);
@@ -153,14 +159,14 @@ export function buildCommands(m, opt = {}) {
   return { lines, target, actions: acts, hpFormula: hpFormula(m), senses: sensesText(m) };
 }
 
-// รวมหลายบรรทัดเป็นข้อความสำหรับ !multiline ไม่เกิน 2000 ตัวอักษรต่อข้อความ
-export function chunkMultiline(lines, limit = 1990) {
-  const out = []; let cur = '!multiline';
+// รวมหลายบรรทัดเป็นข้อความสำหรับ !multiline (คำสั่งในตัวของ Avrae) ไม่เกิน 2000 ตัวอักษรและ 20 คำสั่งต่อข้อความ
+export function chunkMultiline(lines, limit = 1990, max = 20) {
+  const out = []; let cur = '!multiline', n = 0;
   for (const l of lines) {
-    if (cur.length + 1 + l.length > limit && cur !== '!multiline') { out.push(cur); cur = '!multiline'; }
-    cur += '\n' + l;
+    if (n && (n >= max || cur.length + 1 + l.length > limit)) { out.push(cur); cur = '!multiline'; n = 0; }
+    cur += '\n' + l; n++;
   }
-  if (cur !== '!multiline') out.push(cur);
+  if (n) out.push(cur);
   return out;
 }
 

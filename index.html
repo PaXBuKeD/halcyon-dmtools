@@ -6,8 +6,8 @@
 <title>เครื่องมือ · Halcyon DM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=3">
-<link rel="stylesheet" href="css/shell.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/shell.css?v=4">
 </head>
 <body>
 <div id="site" data-page="tools"></div>
@@ -41,6 +41,9 @@ tr.hit td{color:var(--cu);font-weight:600}
   <div class="grid3">
     <div class="card stack">
       <h2>ปาร์ตี้</h2>
+      <div id="pcs" class="row"></div>
+      <form id="pcForm" class="row"><input id="pcName" list="pcList" placeholder="ชื่อตัวละคร" aria-label="ชื่อตัวละคร" autocomplete="off"><button>เพิ่ม</button></form><datalist id="pcList"></datalist>
+      <p class="muted" id="pcHint">ใช้ชื่อเดียวกับใน Avrae หรือข้ามแล้วใส่แค่จำนวนกับ Level</p>
       <div id="party"></div>
       <button id="addParty">+ เพิ่มกลุ่ม Level</button>
       <div class="muted" id="partySum"></div>
@@ -73,10 +76,11 @@ tr.hit td{color:var(--cu);font-weight:600}
       <div id="encList"><p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p></div>
       <div class="row">
         <label class="row"><input type="checkbox" id="optBegin"> ใส่ !i begin</label>
-        <label class="row"><input type="checkbox" id="optMulti"> รวมเป็น !multiline</label>
-        <button id="toTracker">ส่งไป Initiative</button>
+        <label class="row"><input type="checkbox" id="optMulti"> รวมเป็นข้อความเดียว</label>
+        <button id="toRun" class="pri">ไปหน้าคุมมอน</button>
         <button id="clearEnc">ล้าง</button>
       </div>
+      <div id="runAsk" class="note" hidden><p>หน้าคุมมอนมีมอนอยู่แล้ว <b id="runN"></b> ตัว</p><div class="row"><button id="runGo">เปิดของเดิม</button><button id="runAdd">เพิ่มเข้าไป</button><button id="runNew">แทนที่ทั้งหมด</button></div><p id="runDup" class="warn" role="alert"></p></div>
       <div id="avrae"></div>
     </div>
   </div>
@@ -123,25 +127,8 @@ dialog::backdrop{background:#0008}
   </details>
 </section>
 
-<!-- ===== Initiative ===== -->
-<style>
-.trk{width:100%;border-collapse:collapse}.trk td,.trk th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
-.trk tr.cur{background:color-mix(in srgb,var(--cu) 16%,transparent)}.trk tr.down td{opacity:.45}
-.hpbar{height:6px;border-radius:4px;background:var(--code);overflow:hidden;margin-top:3px}.hpbar i{display:block;height:100%;background:var(--ok)}
-.cond{font-size:12px;border:1px solid var(--cu);color:var(--cu);border-radius:99px;padding:0 6px;margin:1px;display:inline-block;cursor:pointer}
-</style>
-<section class="view" id="v-init">
-  <div class="card stack">
-    <div class="row"><h2 style="margin:0;flex:1">Initiative Tracker</h2><span class="big" id="round">รอบ 1</span></div>
-    <div class="row">
-      <input id="tName" type="text" placeholder="ชื่อ (เช่น Player)"><input id="tInit" type="number" placeholder="Init" title="ค่า Initiative ที่ทอยได้"><input id="tHp" type="number" placeholder="HP"><input id="tAc" type="number" placeholder="AC">
-      <button id="tAdd">เพิ่ม</button>
-      <button id="tRoll">ทอย Init มอน</button><button id="tPrev">◀</button><button id="tNext" class="pri">ตาถัดไป ▶</button><button id="tClear">ล้างทั้งหมด</button>
-    </div>
-    <div class="scroll"><table class="trk"><thead><tr><th>Init</th><th>ชื่อ</th><th>AC</th><th>HP</th><th>ปรับ HP</th><th>Condition</th><th></th></tr></thead><tbody id="tBody"></tbody></table></div>
-    <p class="muted">ตัวเลขช่องปรับ HP: ใส่ 7 แล้วกด − เพื่อลด, + เพื่อเพิ่ม, T เพื่อให้ Temp HP · คลิก Condition เพื่อลบ · ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้</p>
-  </div>
-</section>
+<!-- ===== คุมมอน (js/run.js) ===== -->
+<section class="view" id="v-run"><div id="runBox"></div></section>
 
 <!-- ===== กฎด่วน ===== -->
 <style>
@@ -199,7 +186,7 @@ details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
   </div>
 </section>
 </main>
-<script type="module" src="js/shell.js?v=3"></script>
-<script type="module" src="js/app.js?v=3"></script>
+<script type="module" src="js/shell.js?v=4"></script>
+<script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

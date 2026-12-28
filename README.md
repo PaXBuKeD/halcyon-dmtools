@@ -8,7 +8,7 @@
 
 | หน้า | ทำอะไร | ใครเปิดได้ |
 |---|---|---|
-| `/` | Encounter Builder, Initiative, กฎ, ค้นหาและสุ่ม | ทุกคน |
+| `/` | Encounter Builder, คุมมอน, กฎ, ค้นหาและสุ่ม | ทุกคน |
 | `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างต้องมี role Halcyon DM |
 | `rebuild/` | คิวคำขอ Rebuild จากเว็บ หน้าตรวจ และ `#/new` บันทึก Rebuild ที่ตรวจใน Ticket แล้ว | role Halcyon DM |
 | `post/` | ให้ Tally เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน | role Halcyon DM |
@@ -24,11 +24,11 @@
   - `!i add` ใส่ Init, HP, AC, ค่า Ability, PB, Save, Skill, Resist/Immune/Vuln, CR, ประเภท และโน้ต (Speed, Condition Immunity)
   - `!i effect ... -attack` ทีละท่า ทำให้ใช้ `!i a "ชื่อท่า" -t เป้า` ได้จริง
   - หลายตัวใช้ `-n` + `-group` แล้วใส่ effect ให้ทั้งกลุ่มในคำสั่งเดียว
-  - ทอย HP แยกตัว, ซ่อน HP/AC, รวมเป็น `!multiline` (ต้องมี alias นี้ในเซิร์ฟเวอร์)
+  - ทอย HP แยกตัว, ซ่อน HP/AC, รวมเป็น `!multiline` (คำสั่งในตัวของ Avrae ครั้งละไม่เกิน 20 คำสั่ง)
 - **สุ่ม Encounter ตามถิ่น** เลือกดินแดนใน Telluria (Novia, Ruunkai, Hesperia, Orientia, Calidora) แล้วสุ่มมอนให้ XP อยู่ในช่วง Low / Moderate / High ของปาร์ตี้ กรองประเภทมอนได้ (เอาเฉพาะ / ไม่เอา) พร้อมสุ่มสถานการณ์ตั้งต้น เวลา และอากาศ กดส่งต่อเป็นคำสั่ง Avrae ได้ทันที
   - มอนที่ไม่ได้ระบุถิ่นไว้ และตัวละครเฉพาะชื่อ จะไม่ถูกสุ่ม
   - การจับคู่ดินแดน ↔ ภูมิประเทศอยู่ใน js/regions.js และปรับในหน้าเว็บได้ (ตั้งค่าถิ่น)
-- **Initiative Tracker** ทอย Init มอน ไล่ตา นับรอบ ปรับ HP / Temp HP / Condition
+- **คุมมอน** (`js/run.js`) Stat ของมอนแต่ละตัว ปุ่มคัดลอกคำสั่งใช้ท่าที่ใส่เป้าให้แล้ว และช่องนับ Reaction, Recharge, Legendary, N/Day (Init และ HP อยู่ใน Avrae)
 - **กฎด่วน 2024** DC, Cover, งบ XP, XP ตาม CR, Condition, Action, อภิธานศัพท์ที่ใช้บ่อย, คำสั่ง Avrae
 - **กฎแคมเปญ** Tier, เงินรางวัล, การแจก Magic Item, กฎ R08, แม่แบบโพสต์สรุป
 - **ค้นหา & สุ่ม** ค้น Spell / Item / มอน / Condition, สุ่มรางวัลตาม Tier, สุ่มชื่อ NPC, ทอยเต๋า

@@ -1,9 +1,11 @@
 import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js';
 import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=4';
 import { rulesStatic, rulesFromData, campaign, npcNames, TIERS } from './screen.js';
 import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js';
 import { regionPool, generate } from './random.js';
+import { runPage, rosterOf } from './run.js?v=4';
+import { ready, call } from './shell.js?v=4';
 
 {
 const $ = s => document.querySelector(s);
@@ -19,23 +21,23 @@ let byKey = new Map(), srcName = {}, offSources = [], brews = [];
 const state = {
   party: ls.get('party', [{ count: 4, level: 1 }]),
   enc: ls.get('enc', []),
-  trk: ls.get('trk', { list: [], turn: 0, round: 1 }),
+  pcs: ls.get('pcs', []), // [{ name, level }] ชื่อตรงกับใน Avrae
   saved: ls.get('saved', {})
 };
-const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('trk', state.trk); ls.set('saved', state.saved); };
+const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('pcs', state.pcs); ls.set('saved', state.saved); };
 
 /* ---------- แท็บ ---------- */
-const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', init: 'Initiative', find: 'ค้นหา Spell, Item และมอน', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
+const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', run: 'คุมมอน', find: 'ค้นหา Spell, Item และมอน', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
 const opened = new Set();
 function show(v) {
   $('#vt').textContent = VIEWS[v]; document.title = VIEWS[v] + ' · Halcyon DM';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   if (history.replaceState) history.replaceState(null, '', '#' + v); dispatchEvent(new Event('dm-view')); // ให้เมนูรู้ว่าอยู่หน้าไหน
   if (!opened.has(v)) { opened.add(v); if (v === 'rules') loadRules(); if (v === 'camp') $('#campBox').innerHTML = campaign(); }
-  if (v === 'init') renderTrk();
+  if (v === 'run') run.draw();
   if (v === 'rand') renderRandPanel();
 }
-addEventListener('hashchange', () => { const v = location.hash.slice(1); if (VIEWS[v]) { show(v); scrollTo(0, 0); } });
+addEventListener('hashchange', () => { const v = location.hash.slice(1).replace(/^init$/, 'run'); if (VIEWS[v]) { show(v); scrollTo(0, 0); } });
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]'); if (!c) return;
   const el = document.getElementById(c.dataset.copy); if (!el) return;
@@ -72,7 +74,7 @@ async function loadSelected() {
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
   status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
-  renderList(); renderEnc(); renderRandPanel();
+  renderList(); renderEnc(); renderRandPanel(); run.ready();
 }
 
 /* ---------- แหล่งข้อมูล ---------- */
@@ -210,7 +212,7 @@ $('#encList').addEventListener('click', e => {
   const r = e.target.closest('[data-erm]'); if (r) { state.enc.splice(+r.dataset.erm, 1); save(); renderEnc(); }
   const rr = e.target.closest('[data-rr]'); if (rr) { rerollHp(state.enc[+rr.dataset.rr]); save(); renderEnc(); }
 });
-['#optBegin', '#optMulti'].forEach(s => { $(s).checked = ls.get(s, s === '#optBegin'); $(s).onchange = () => { ls.set(s, $(s).checked); renderAvrae(); }; });
+['#optBegin', '#optMulti'].forEach(s => { $(s).checked = ls.get(s, true); $(s).onchange = () => { ls.set(s, $(s).checked); renderAvrae(); }; });
 $('#clearEnc').onclick = () => { state.enc = []; save(); renderEnc(); };
 
 function renderAvrae() {
@@ -226,13 +228,13 @@ function renderAvrae() {
   let id = 0;
   if ($('#optMulti').checked) {
     const chunks = chunkMultiline(blocks.flatMap(b => b.lines));
-    html += `<p class="muted">ต้องมี alias <code>!multiline</code> ในเซิร์ฟเวอร์ · ${chunks.length} ข้อความ (ข้อความละไม่เกิน 2,000 ตัวอักษร)</p>`;
+    html += `<p class="muted">วางใน Discord ทีละข้อความ (${chunks.length} ข้อความ) Avrae จะรันทีละคำสั่ง รอให้จบก่อนวางข้อความถัดไป</p>`;
     html += chunks.map(c => `<div class="cmd"><button data-copy="av${id}">ก๊อป</button><pre id="av${id++}">${esc(c)}</pre></div>`).join('');
   } else {
-    html += '<p class="muted">Avrae รันได้ 1 คำสั่งต่อ 1 ข้อความ ก๊อปทีละบรรทัด หรือเปิด "รวมเป็น !multiline"</p>';
+    html += '<p class="muted">Avrae รันได้ 1 คำสั่งต่อ 1 ข้อความ ก๊อปทีละบรรทัด หรือติ๊ก "รวมเป็นข้อความเดียว"</p>';
     html += blocks.map(b => `<p style="margin:12px 0 0"><b>${esc(b.title)}</b></p>` + b.lines.map(l => `<div class="cmd"><button data-copy="av${id}">ก๊อป</button><pre id="av${id++}">${esc(l)}</pre></div>`).join('')).join('');
   }
-  html += '<p class="muted">การโจมตีถูกใส่เป็น effect ตั้งชื่อตามท่า ใช้ <code>!i a "ชื่อท่า" -t เป้า</code> ท่าที่ต้องทอย Save จะลง Damage เต็มให้ DM ลดครึ่งเองเมื่อเป้าผ่าน</p>';
+  html += '<p class="muted">วางครบแล้วกด "ไปหน้าคุมมอน" ที่นั่นมีปุ่มคัดลอกคำสั่งใช้ท่าของมอนแต่ละตัว</p>';
   $('#avrae').innerHTML = html;
 }
 
@@ -326,63 +328,31 @@ $('#rCfg').addEventListener('click', e => {
 });
 $('#rReset').onclick = () => { ls.set('regions', {}); renderRegionCfg(); renderRandPanel(); };
 
-/* ---------- Initiative tracker ---------- */
-const uid = () => Math.random().toString(36).slice(2, 9);
-$('#toTracker').onclick = () => {
-  for (const e of state.enc) {
-    const m = byKey.get(e.key); if (!m) continue; const im = initMod(m);
-    for (let i = 0; i < e.count; i++) state.trk.list.push({ id: uid(), name: (e.name || m.name) + (e.count > 1 ? ' ' + (i + 1) : ''), init: null, mod: im.mod, adv: im.adv, ac: acOf(m), hp: e.roll ? e.hp[i] : hpOf(m), max: e.roll ? e.hp[i] : hpOf(m), thp: 0, conds: [], mon: true });
-  }
-  save(); show('init');
-};
-const d20 = () => 1 + Math.floor(Math.random() * 20);
-$('#tAdd').onclick = () => {
-  const name = $('#tName').value.trim(); if (!name) return;
-  const hp = +$('#tHp').value || 0;
-  state.trk.list.push({ id: uid(), name, init: $('#tInit').value === '' ? null : +$('#tInit').value, mod: 0, ac: +$('#tAc').value || '', hp, max: hp, thp: 0, conds: [] });
-  ['#tName', '#tInit', '#tHp', '#tAc'].forEach(s => $(s).value = ''); save(); renderTrk();
-};
-$('#tRoll').onclick = () => { for (const c of state.trk.list) if (c.mon && c.init == null) c.init = (c.adv ? Math.max(d20(), d20()) : d20()) + c.mod; save(); renderTrk(); };
-const order = () => [...state.trk.list].sort((a, b) => (b.init ?? -99) - (a.init ?? -99) || b.mod - a.mod);
-$('#tNext').onclick = () => { const n = state.trk.list.length; if (!n) return; state.trk.turn++; if (state.trk.turn >= n) { state.trk.turn = 0; state.trk.round++; } save(); renderTrk(); };
-$('#tPrev').onclick = () => { const n = state.trk.list.length; if (!n) return; state.trk.turn--; if (state.trk.turn < 0) { state.trk.turn = n - 1; state.trk.round = Math.max(1, state.trk.round - 1); } save(); renderTrk(); };
-$('#tClear').onclick = () => { state.trk = { list: [], turn: 0, round: 1 }; save(); renderTrk(); };
-let condNames = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious', 'Concentrating'];
-function renderTrk() {
-  const o = order();
-  $('#round').textContent = 'รอบ ' + state.trk.round;
-  $('#tBody').innerHTML = o.map((c, i) => {
-    const pct = c.max ? Math.max(0, Math.min(100, c.hp / c.max * 100)) : 0;
-    return `<tr class="${i === state.trk.turn ? 'cur' : ''} ${c.max && c.hp <= 0 ? 'down' : ''}">
-    <td><input type="number" value="${c.init ?? ''}" data-t="${c.id}" data-f="init" style="width:4em" aria-label="Init"></td>
-    <td><b>${esc(c.name)}</b>${c.mon ? ` <span class="muted">(${sgn(c.mod)})</span>` : ''}</td><td>${esc(c.ac)}</td>
-    <td>${c.max ? `${c.hp}/${c.max}${c.thp ? ` <span class="tag">+${c.thp} temp</span>` : ''}<div class="hpbar"><i style="width:${pct}%"></i></div>` : '—'}</td>
-    <td><div class="row" style="flex-wrap:nowrap"><input type="number" min="0" data-hpv="${c.id}" style="width:4em" aria-label="จำนวน"><button data-hp="${c.id}" data-op="-">−</button><button data-hp="${c.id}" data-op="+">+</button><button data-hp="${c.id}" data-op="t">T</button></div></td>
-    <td>${c.conds.map((x, j) => `<span class="cond" data-cr="${c.id}" data-j="${j}">${esc(x)} ✕</span>`).join('')}
-      <select data-ca="${c.id}" aria-label="เพิ่ม Condition"><option value="">+</option>${condNames.map(x => `<option>${esc(x)}</option>`).join('')}</select></td>
-    <td><button data-tdel="${c.id}" aria-label="ลบ">✕</button></td></tr>`;
-  }).join('') || '<tr><td colspan="7" class="muted">ยังว่าง เพิ่ม Player ด้านบน หรือกด "ส่งไป Initiative" จากหน้า Encounter</td></tr>';
+/* ---------- Player ในปาร์ตี้ ---------- */
+let roster = []; // ตัวละครในทะเบียน อ่านได้เมื่อล็อกอิน
+const levelOf = cls => Math.min(20, (String(cls || '').match(/\d+/g) || []).reduce((n, x) => n + +x, 0));
+function addPc(raw) {
+  const name = String(raw || '').trim(); if (!name || state.pcs.some(p => p.name.toLowerCase() === name.toLowerCase())) return false;
+  const r = roster.find(x => x.name.toLowerCase() === name.toLowerCase());
+  state.pcs.push({ name: r?.name || name, level: r ? levelOf(r.cls) : 0 }); pcChanged(); return true;
 }
-const tfind = id => state.trk.list.find(c => c.id === id);
-$('#tBody').addEventListener('change', e => {
-  const t = e.target;
-  if (t.dataset.t) { tfind(t.dataset.t).init = t.value === '' ? null : +t.value; }
-  else if (t.dataset.ca && t.value) { tfind(t.dataset.ca).conds.push(t.value); }
-  else return;
-  save(); setTimeout(renderTrk);
-});
-$('#tBody').addEventListener('click', e => {
-  const h = e.target.closest('[data-hp]');
-  if (h) {
-    const c = tfind(h.dataset.hp); const v = +document.querySelector(`[data-hpv="${h.dataset.hp}"]`).value || 0;
-    if (h.dataset.op === '-') { const a = Math.min(c.thp, v); c.thp -= a; c.hp -= v - a; }
-    else if (h.dataset.op === '+') c.hp = Math.min(c.max, c.hp + v);
-    else c.thp = Math.max(c.thp, v);
-  }
-  const r = e.target.closest('[data-cr]'); if (r) tfind(r.dataset.cr).conds.splice(+r.dataset.j, 1);
-  const d = e.target.closest('[data-tdel]'); if (d) { state.trk.list = state.trk.list.filter(c => c.id !== d.dataset.tdel); state.trk.turn = Math.min(state.trk.turn, Math.max(0, state.trk.list.length - 1)); }
-  if (h || r || d) { save(); renderTrk(); }
-});
+const delPc = name => { state.pcs = state.pcs.filter(p => p.name !== name); pcChanged(); };
+function pcChanged() { // Level จากทะเบียนไปคิดงบ XP / ชื่อที่ไม่อยู่ในทะเบียนใช้ Level ของกลุ่มแรก
+  if (state.pcs.length) { const n = new Map(), d = state.pcs.find(p => p.level)?.level || state.party[0]?.level || 1; for (const p of state.pcs) { const l = p.level || d; n.set(l, (n.get(l) || 0) + 1); } state.party = [...n].sort((a, b) => a[0] - b[0]).map(([level, count]) => ({ count, level })); }
+  save(); renderParty(); renderPcs(); renderRandPanel();
+}
+function renderPcs() { $('#pcs').innerHTML = state.pcs.map(p => `<span class="pc">${esc(p.name)}${p.level ? ` <small>Lv ${p.level}</small>` : ''} <button data-delpc="${esc(p.name)}" aria-label="เอา ${esc(p.name)} ออก">✕</button></span>`).join(''); }
+$('#pcForm').onsubmit = e => { e.preventDefault(); if (addPc($('#pcName').value)) $('#pcName').value = ''; };
+$('#pcs').onclick = e => { const b = e.target.closest('[data-delpc]'); if (b) delPc(b.dataset.delpc); };
+ready.then(async me => { if (!me) return; try { roster = (await call('/chars')).list.filter(c => c.name && !/retire/i.test(c.status || '')); $('#pcList').innerHTML = roster.map(c => `<option value="${esc(c.name)}">${esc([c.cls, c.player].filter(Boolean).join(' · '))}</option>`).join(''); $('#pcHint').textContent = 'เลือกจากทะเบียนแล้วได้ Level ไปคิดงบ XP เลย'; } catch { /* พิมพ์ชื่อเองได้ */ } });
+
+/* ---------- คุมมอน ---------- */
+const run = runPage({ box: $('#runBox'), ls, monster: k => byKey.get(k), srcOf: m => srcName[m._from] || m.source, pcs: () => state.pcs, addPc, delPc });
+const toRun = add => { run.fill(rosterOf(state.enc, byKey, add ? run.names() : []), add); $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
+$('#toRun').onclick = () => { if (!state.enc.some(e => byKey.has(e.key))) return; if (run.count) { $('#runAsk').hidden = false; $('#runDup').textContent = ''; $('#runN').textContent = run.count; } else toRun(false); };
+$('#runNew').onclick = () => toRun(false); $('#runAdd').onclick = () => { // มอนตัวเดียวชื่อซ้ำ Avrae จะไม่ยอมเพิ่ม
+  const have = new Set(run.names().map(n => n.toLowerCase())), dup = state.enc.filter(e => e.count === 1).map(e => e.name || byKey.get(e.key)?.name || '').filter(n => have.has(n.toLowerCase()));
+  if (dup.length) { $('#runDup').textContent = `มี ${dup.join(', ')} อยู่แล้ว ตั้งชื่ออื่นในช่องชื่อมอนก่อน แล้วคัดลอกคำสั่งใหม่`; return; } toRun(true); }; $('#runGo').onclick = () => { $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 
 /* ---------- กฎด่วน ---------- */
 let rulesData = null;
@@ -455,8 +425,8 @@ $('#dRoll').onclick = () => { const r = rollDice($('#dExpr').value); $('#dOut').
 $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll').click(); });
 
 /* ---------- เริ่ม ---------- */
-renderParty(); renderEnc(); renderTrk();
-const start = (location.hash || '#enc').slice(1);
+renderParty(); renderPcs(); renderEnc(); run.draw();
+const start = (location.hash || '#enc').slice(1).replace(/^init$/, 'run');
 show(VIEWS[start] ? start : 'enc');
 boot();
 }

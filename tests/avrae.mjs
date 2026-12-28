@@ -1,0 +1,25 @@
+// ทดสอบดาเมจเลขตายตัว ชื่อมอน และคำสั่งของหน้าคุมมอน: node tests/avrae.mjs (ไม่ต้องต่อเน็ต)
+import assert from 'node:assert/strict';
+import { buildCommands, chunkMultiline, actionsOf } from '../js/avrae.js?v=4';
+import { rosterOf, attackCmd, saveCmd, perDay, spellsOf, spellCmd } from '../js/run.js';
+const m = { name: 'Bat', cr: '0', hp: { average: 1 }, ac: [12], dex: 15, action: [
+  { name: 'Bite', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}1 Piercing damage.'] },
+  { name: 'Sickle', entries: ['{@atkr m} {@hit 3}, reach 5 ft. {@h}3 ({@damage 1d4 + 1}) Slashing damage plus 1 Necrotic damage.'] },
+  { name: 'Blast {@recharge 5}', entries: ['{@actSave dex} {@dc 15}, each creature. {@actSaveFail} 22 ({@damage 5d8}) Thunder damage. {@actSaveSuccess} Half damage.'] }],
+  spellcasting: [{ name: 'Spellcasting', headerEntries: ['(spell save {@dc 20}, {@hit 12} to hit)'], will: ['{@spell Fireball|XPHB} (level 5 version)'], daily: { '1e': ['{@spell Fly|XPHB}'], '2': ['{@spell Fear|XPHB}', '{@spell Haste|XPHB}'] } }] };
+const [bite, sickle, blast] = actionsOf(m);
+assert.equal(bite.dmg, '1[piercing]'); assert.equal(sickle.dmg, '(1d4+1)[slashing]+1[necrotic]'); assert.equal(blast.dmg, '5d8[thunder]'); assert.equal(blast.recharge, '5–6'); assert.equal(blast.title, 'Blast');
+const one = t => actionsOf({ action: [{ name: 'X', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}' + t] }] })[0];
+assert.equal(one('18 ({@damage 4d8}) Cold, Fire, or Lightning damage.').dmg, '4d8[cold]'); assert.match(one('18 ({@damage 4d8}) Cold, Fire, or Lightning damage.').text, /cold\/fire\/lightning/); assert.equal(one('The target is Restrained. A creature can deal 5 Slashing damage to the net.').dmg, '');
+const cmds = buildCommands(m, { count: 2 }).lines; for (const a of [bite, sickle, blast]) assert(cmds.some(l => l.startsWith(`!i effect "Bats" "${a.av}" -attack`)), a.av);
+const by = new Map([['b', m]]); assert.deepEqual(rosterOf([{ key: 'b', count: 2, name: '' }], by, ['Bat1']).map(x => x.name), ['Bat2', 'Bat3']); assert.deepEqual(rosterOf([{ key: 'b', count: 1, name: 'Bo' }], by).map(x => x.name), ['Bo']);
+const T = [['Tam', 1], ['Bo Li', 2]];
+assert.equal(attackCmd('Bat1', bite, T, { adv: 'adv', times: 2 }), '!i aoo "Bat1" "Bite" adv -rr 2 -t "Tam" -t "Bo Li"');
+assert.equal(attackCmd('Bat1', blast, T, { adv: 'adv', times: 2 }), '!i aoo "Bat1" "Blast (R5-6)" -t "Tam" -t "Bo Li|-resist thunder"');
+assert.equal(attackCmd('Bat1', { ...blast, half: false }, [['Tam', 2]]), '');
+assert.equal(saveCmd(blast, T), '!multiline\n!i os "Tam" dex -dc 15\n!i os "Bo Li" dex -dc 15');
+const sp = spellsOf(m); assert.equal(sp.list.length, 4); const by1 = n => sp.list.find(x => x.name === n); assert.equal(by1('Fly').limit, 1); assert(by1('Fear').share && by1('Fear').share === by1('Haste').share);
+assert.equal(spellCmd('Lich', sp.list[0], sp, [['Tam', 1]]), '!i rc "Lich" "Fireball" -i -l 5 -dc 20 -b 12 -t "Tam"');
+assert.equal(perDay('Legendary Resistance (4/Day, or 5/Day in Lair)'), 4);
+const ch = chunkMultiline(Array.from({ length: 45 }, (_, i) => '!i x ' + i)); assert.deepEqual(ch.map(c => c.split('\n').length - 1), [20, 20, 5]);
+console.log('avrae ผ่านครบ');

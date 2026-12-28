@@ -1,5 +1,5 @@
 // เปิดโพสต์ให้ตัวละครใหม่: Worker ของ halcyon-desk ตรวจ role แล้วโพสต์และลงทะเบียนเอง (worker/card.js) หน้านี้ส่งแค่ลิงก์กับผู้เล่น
-import { gate, esc } from '../js/shell.js?v=3';
+import { gate, esc } from '../js/shell.js?v=4';
 const DESK = new URL('../../halcyon-desk/', location.href).href, app = document.getElementById('app'), $ = i => document.getElementById(i);
 if (await gate(app, 'เปิดโพสต์ให้ตัวละคร')) {
   const [{ call }, { cardLook }] = await Promise.all([import(DESK + 'js/api.js'), import(DESK + 'js/cardview.js')]);

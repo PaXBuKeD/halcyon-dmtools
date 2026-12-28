@@ -12,6 +12,7 @@
 | `calendar/` | ปฏิทินวันว่าง DM | ทุกคนดูได้ ลงวันว่างต้องมี role Halcyon DM |
 | `rebuild/` | คิวคำขอ Rebuild จากเว็บ หน้าตรวจ และ `#/new` บันทึก Rebuild ที่ตรวจใน Ticket แล้ว | role Halcyon DM |
 | `post/` | ให้ Tally เปิดโพสต์ให้ตัวละครที่ตรวจผ่าน | role Halcyon DM |
+| `notes/` | สมุดบันทึก DM: โพสต์ NPC, Faction, สถานที่ ฯลฯ พร้อมรูปและ Tag (หลังบ้าน `worker/codex.js` ของ halcyon-desk) ห้ามใส่เนื้อหาโพสต์ใน repo | role Halcyon DM |
 | `system/` | ตรวจระบบและทดสอบเขียน Sheet | role Halcyon DM |
 
 - ล็อกอิน Discord ใช้ Worker ของ `halcyon-desk` (`?to=dm` กลับมาที่ `DM_URL` ใน wrangler.toml) ล็อกอินร่วมกับ Halcyon Desk, Character Builder และ Halcyon Atlas

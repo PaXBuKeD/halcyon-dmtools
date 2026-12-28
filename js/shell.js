@@ -7,7 +7,7 @@ export const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 const MENU = [
   ['รันเกม', [['#enc', 'Encounter Builder'], ['#rand', 'สุ่ม Encounter'], ['#run', 'คุมมอน']]],
   ['เปิดหา', [['#find', 'ค้นหารวม'], ['#rules', 'กฎด่วน 2024'], ['#camp', 'กฎแคมเปญ'], ['#roll', 'สุ่มรางวัล ชื่อ เต๋า']]],
-  ['งานของ DM', [['calendar', 'ปฏิทินวันว่าง', 'calendar/'], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/']]],
+  ['งานของ DM', [['calendar', 'ปฏิทินวันว่าง', 'calendar/'], ['rebuild', 'ตรวจ Rebuild', 'rebuild/'], ['post', 'เปิดโพสต์ตัวละคร', 'post/'], ['notes', 'สมุดบันทึก DM', 'notes/'], ['atlas', 'แก้แผนที่ ↗', '../Halcyon-Chronicle-Atlas/']]],
   ['ตั้งค่า', [['#src', 'แหล่งข้อมูลมอน'], ['system', 'ตรวจระบบ', 'system/']]],
 ];
 

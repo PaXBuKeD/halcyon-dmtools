@@ -1,6 +1,6 @@
 // ทดสอบตัวแปลง: node tests/run.mjs  (ต้องต่อเน็ต)
 import { Bestiary, officialSources, brewSources } from '../js/data.js';
-import { buildCommands, actionsOf } from '../js/avrae.js?v=4';
+import { buildCommands, actionsOf } from '../js/avrae.js?v=5';
 import { xpOf, crStr } from '../js/render.js';
 const t0 = Date.now();
 const { list, allIndex } = await officialSources();

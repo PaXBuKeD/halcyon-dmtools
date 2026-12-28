@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=4';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=4';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=4';
-import { npcNames, TIERS } from './screen.js?v=4';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=4';
-import { regionPool, generate } from './random.js?v=4';
-import { runPage, rosterOf } from './run.js?v=4';
-import { ready, call } from './shell.js?v=4';
-import { lookupPages, items as loadItems } from './lookup.js?v=4';
-import { rich, inline } from './rich.js?v=4';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=5';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=5';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=5';
+import { npcNames, TIERS } from './screen.js?v=5';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=5';
+import { regionPool, generate } from './random.js?v=5';
+import { runPage, rosterOf } from './run.js?v=5';
+import { ready, call } from './shell.js?v=5';
+import { lookupPages, items as loadItems } from './lookup.js?v=5';
+import { rich, inline } from './rich.js?v=5';
 
 {
 const $ = s => document.querySelector(s);

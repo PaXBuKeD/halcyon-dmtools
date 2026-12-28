@@ -1,9 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf } from './render.js?v=4';
-import { getJSON, SRC } from './data.js?v=4';
-import { rich, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=4';
-import { RULES, RULE_CATS, COMMANDS } from './rules.js?v=4';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=4';
+import { esc, crStr, crNum, typeOf } from './render.js?v=5';
+import { getJSON, SRC } from './data.js?v=5';
+import { rich, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=5';
+import { ICON } from './icons.js?v=5';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=5';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=5';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -16,14 +17,15 @@ export const rules = () => ruleP ||= (async () => {
   for (const [l, k] of [[vr.variantrule], [cd.status], [hz.hazard], [cd.condition], [ac.action, 1]]) for (const x of l || []) if (x.source === 'XPHB' || x.source === 'XDMG') if (!full.has(low(x.name)) || x.source === 'XPHB') full.set(low(x.name), { ...x, act: k });
   const have = new Set(RULES.map(r => low(r[0])));
   const T = a => { const t = arr(a.time)[0]; return typeof t === 'string' ? t === 'Free' ? 'ไม่เสีย Action' : '' : { action: 'Action', bonus: 'Bonus Action', reaction: 'Reaction' }[t?.unit] || ''; };
-  const list = RULES.map(([name, cat, words, th]) => { const f = full.get(low(name)); return { name: short(name), key: low(name), cat, words, th, full: f?.entries, note: f?.act ? T(f) : '' }; });
-  for (const t of TABLES) list.push({ name: t.name, key: low(t.name), cat: 'tab', words: t.words, th: [], html: t.html });
+  const list = RULES.map(([name, cat, words, th, from]) => { const f = full.get(from || low(name)); return { name: short(name), key: low(name), cat, words, th, full: f?.entries, note: f?.act ? T(f) : '', tile: TILE[name], ref: /^item:/.test(from || '') ? from : '' }; });
+  const ord = Object.keys(TILE); list.sort((a, b) => ord.indexOf(RULES.find(r => low(r[0]) === a.key)[0]) - ord.indexOf(RULES.find(r => low(r[0]) === b.key)[0])); // เรียงตาม TILE
+  for (const t of TABLES) list.push({ name: t.name, key: low(t.name), cat: 'tab', tile: t.tile, words: t.words, th: [], html: t.html });
   for (const [c, t] of COMMANDS) list.push({ name: c, key: c, cat: 'av', words: 'avrae ' + t, th: [t], cmd: c });
   for (const [k, x] of full) if (!have.has(k)) list.push({ name: short(x.name), key: k, cat: 'etc', words: '', th: [], full: x.entries });
-  for (const r of list) r.hay = low([r.name, r.words, ...r.th, plain(r.html)].join(' ')), r.deep = low(plain(rich(r.full)));
+  for (const r of list) r.hay = low([r.name, r.words, r.tile?.[1], ...r.th, plain(r.html)].join(' ')), r.deep = low(plain(rich(r.full)));
   return list;
 })();
-const campList = CAMP.map(c => ({ ...c, key: 'camp:' + c.name, hay: low([c.name, c.words, ...c.th.map(plain), plain(c.html)].join(' ')), deep: '' }));
+const campList = CAMP.map(c => ({ ...c, key: 'camp:' + c.name, hay: low([c.name, c.words, c.tile?.[1], ...c.th.map(plain), plain(c.html)].join(' ')), deep: '' }));
 
 /* ---------- Spell และ Magic Item ---------- */
 const SPELL_ORDER = ['XPHB', 'AU', 'FRHoF', 'EFA', 'WoW', 'XGE', 'TCE', 'FTD', 'SCC', 'BMT', 'AAG', 'EGW', 'IDRotF', 'GGR', 'AI']; // ลำดับหนังสือตาม C04
@@ -49,14 +51,15 @@ export const items = () => itemP ||= (async () => {
 /* ---------- การ์ดกฎ ---------- */
 const campNote = name => { const c = campList.find(x => x.cat === 'r08' && low(x.name) === low(name)); return c ? `<div class="note"><b>กฎที่ปรับในแคมเปญ*</b><ul>${c.th.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''; };
 function ruleBody(r, open) {
-  return `${r.html || ''}${r.th.length ? `<ul>${r.th.map(t => `<li>${r.key.startsWith('camp:') ? t : esc(t).replace(/Disadvantage|Advantage|DC \d+/g, '<b>$&</b>')}</li>`).join('')}</ul>` : ''}${r.full ? r.th.length ? `<details class="full"${open ? ' open' : ''}><summary>ข้อความเต็มในหนังสือ</summary><div class="prose">${rich(r.full)}</div></details>` : `<div class="prose">${rich(r.full)}</div>` : ''}${r.link ? `<p class="more">${r.link}</p>` : ''}`;
+  return `${r.html || ''}${r.th.length ? `<ul>${r.th.map(t => `<li>${r.key.startsWith('camp:') ? t : esc(t).replace(/Disadvantage|Advantage|DC \d+/g, '<b>$&</b>')}</li>`).join('')}</ul>` : ''}${r.full ? r.th.length ? `<details class="full"${open ? ' open' : ''}><summary>ข้อความเต็มในหนังสือ</summary><div class="prose">${rich(r.full)}</div></details>` : `<div class="prose">${rich(r.full)}</div>` : ''}${r.ref ? `<p class="more"><button type="button" class="ref" data-ref="${r.ref}">ดูรายละเอียดของ ${esc(r.name)}</button></p>` : ''}${r.link ? `<p class="more">${r.link}</p>` : ''}`;
 }
-const card = r => r.cmd ? `<article class="rc cmdrow"><code>${esc(r.cmd)}</code><span>${esc(r.th[0])}</span><button data-cmd="${esc(r.cmd)}">คัดลอก</button></article>` : `<article class="rc"><h3>${esc(r.name)}${r.note ? ` <small>${esc(r.note)}</small>` : ''}</h3>${ruleBody(r)}</article>`;
-/** ระบายคำที่ค้น */
-function mark(root, q) {
-  if (q.length < 2) return; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hit = []; while (w.nextNode()) if (low(w.currentNode.data).includes(q) && !w.currentNode.parentElement.closest('button:not(.ref)')) hit.push(w.currentNode);
-  for (const t of hit) { let n = t, i; while ((i = low(n.data).indexOf(q)) >= 0) { const m = n.splitText(i), r = m.splitText(q.length), e = document.createElement('mark'); e.textContent = m.data; m.replaceWith(e); n = r; } }
-}
+const icon = n => ICON[n] ? `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICON[n]}"/></svg>` : '';
+const hl = (t, q) => { const i = q.length > 1 ? low(t).indexOf(q) : -1; return i < 0 ? esc(t) : `${esc(t.slice(0, i))}<mark>${esc(t.slice(i, i + q.length))}</mark>${esc(t.slice(i + q.length))}`; };
+/** บรรทัดเดียวใต้ชื่อ: ตอนค้น ถ้าคำไม่อยู่ในชื่อหรือบรรทัดนี้ ให้แสดงข้อที่เจอแทน */
+function line(r, q) { const s = r.tile?.[1] || ''; if (!q || low(r.name + ' ' + s).includes(q)) return hl(s, q); const t = r.th.map(plain).find(x => low(x).includes(q)); return t ? hl(t, q) : r.hay.includes(q) ? esc(s) : s ? esc(s) : ''; }
+const tile = (r, i, q) => r.cmd ? `<button class="tl cmd-t" data-cmd="${esc(r.cmd)}"><code>${esc(r.cmd)}</code><small>${esc(r.th[0])}</small></button>`
+  : r.cat === 'etc' ? `<button class="tw" data-t="${i}">${hl(r.name, q)}</button>`
+  : `<${r.href ? `a href="${esc(r.href)}" target="_blank" rel="noopener"` : `button data-t="${i}"`} class="tl"><span class="ic">${icon(r.tile?.[0])}</span><span class="tx"><b>${hl(r.name, q)}</b><small>${line(r, q)}</small></span></${r.href ? 'a' : 'button'}>`;
 /** คะแนนการตรง: ชื่อตรงเป๊ะ > ขึ้นต้น > ขึ้นต้นคำ > อยู่ในชื่อ > อยู่ในสรุป > อยู่ในข้อความเต็ม / 0 = ไม่ตรง */
 export function score(x, q) {
   const n = low(x.name); if (n === q) return 9; const ks = low(x.words).split(/\s+/).filter(Boolean); if (ks.includes(q)) return 8; if (n.startsWith(q)) return 7; if (n.includes(' ' + q)) return 5; if (n.includes(q)) return 4; if (ks.some(k => k.includes(q))) return 3.5;
@@ -64,28 +67,29 @@ export function score(x, q) {
 }
 const rank = (list, q) => list.map(x => [score(x, q), x]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map(x => x[1]);
 
-/* ---------- หน้ากฎ (ใช้ทั้งกฎด่วนและกฎแคมเปญ) ---------- */
-function library(box, { cats, load, hint, other }) {
-  let cat = cats[0][0], list = null;
-  box.innerHTML = `<div class="lk-top"><input type="search" class="lk-q" placeholder="${hint}" aria-label="ค้นหาในหน้านี้" autocomplete="off"><div class="chips" role="group" aria-label="หมวด">${cats.map(([k, t]) => `<button class="chip" data-cat="${k}">${t}</button>`).join('')}</div></div><p class="muted lk-n" role="status"></p><div class="rcs"></div>`;
-  const q = box.querySelector('.lk-q'), out = box.querySelector('.rcs'), n = box.querySelector('.lk-n');
+/* ---------- หน้ากฎ (ใช้ทั้งกฎด่วนและกฎแคมเปญ): ทุกเรื่องอยู่หน้าเดียว ไอคอน + บรรทัดเดียว กดแล้วเปิดรายละเอียด ---------- */
+function library(box, { cats, load, hint, other, open }) {
+  let list = null, best = null;
+  box.innerHTML = `<div class="lk-top"><input type="search" class="lk-q" placeholder="${hint}" aria-label="ค้นหาในหน้านี้" autocomplete="off"><nav class="jump" aria-label="ไปที่หมวด">${cats.map(([k, t]) => `<button data-jump="${k}">${t}</button>`).join('')}</nav></div><p class="muted lk-n" role="status"></p><div class="secs"></div>`;
+  const q = box.querySelector('.lk-q'), out = box.querySelector('.secs'), n = box.querySelector('.lk-n');
   const draw = () => {
-    if (!list) { n.textContent = 'กำลังโหลด…'; return; } const s = low(q.value.trim()), res = s ? rank(list, s) : list.filter(r => r.cat === cat);
-    box.querySelectorAll('[data-cat]').forEach(b => { const on = !s && b.dataset.cat === cat; b.classList.toggle('sel', on); b.setAttribute('aria-pressed', on); });
-    n.textContent = s ? `พบ ${res.length} เรื่องจากทุกหมวด` : ''; n.hidden = !s;
-    out.className = 'rcs' + (res.every(r => r.cmd) && res.length ? ' one' : '') + (s ? ' hits' : ''); out.innerHTML = res.slice(0, 60).map(card).join('') || `<div class="rc"><p>ไม่พบ "${esc(q.value.trim())}" ในหน้านี้</p>${other ? `<button data-other>${other[0]}</button>` : ''}</div>`;
-    if (s) { mark(out, s); out.querySelectorAll('details.full').forEach(d => { if (d.querySelector('mark') && !d.closest('.rc').querySelector('h3 mark, :scope > ul mark')) d.open = true; }); }
+    if (!list) { n.textContent = 'กำลังโหลด…'; return; } const s = low(q.value.trim()), hit = s ? new Set(rank(list, s)) : null, has = new Set(); best = hit ? [...hit][0] : null;
+    out.innerHTML = cats.map(([k, t, lim]) => { const l = list.map((r, i) => [r, i]).filter(([r]) => r.cat === k && (!hit || hit.has(r))); if (!l.length) return ''; has.add(k); return `<section class="sec c-${k}" data-sec="${k}"><header><h2>${t}</h2>${lim ? `<span>${lim}</span>` : ''}</header><div class="${k === 'etc' ? 'words' : k === 'av' ? 'tiles wide' : 'tiles'}">${l.map(([r, i]) => tile(r, i, s)).join('')}</div></section>`; }).join('')
+      || `<p>ไม่พบ "${esc(q.value.trim())}" ในหน้านี้</p>${other ? `<button data-other>${other[0]}</button>` : ''}`;
+    box.querySelectorAll('[data-jump]').forEach(b => { b.disabled = !has.has(b.dataset.jump); }); n.hidden = !s; n.textContent = s && hit.size ? `พบ ${hit.size} เรื่อง กด Enter เพื่อเปิด ${best.name}` : '';
   };
-  q.oninput = draw; box.addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { cat = b.dataset.cat; q.value = ''; draw(); } if (e.target.closest('[data-other]')) other[1](q.value.trim()); });
+  q.oninput = draw; q.onkeydown = e => { if (e.key === 'Enter' && best && !best.cmd && !best.href) open(best); };
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.t) open(list[+b.dataset.t]); else if (b.dataset.jump) { const top = box.querySelector('.lk-top'), y = parseFloat(getComputedStyle(top).top) + top.offsetHeight; out.style.setProperty('--top', y + 8 + 'px'); out.querySelector(`[data-sec="${b.dataset.jump}"]`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); } else if ('other' in b.dataset) other[1](q.value.trim()); });
   draw(); Promise.resolve(load()).then(l => { list = l; draw(); }).catch(() => { n.hidden = false; n.textContent = 'โหลดไม่สำเร็จ รีเฟรชหน้าแล้วลองใหม่'; });
 }
 
+const credit = box => box.insertAdjacentHTML('beforeend', '<p class="muted cr">ไอคอนจาก <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0)</p>');
 export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go }) {
   /* ---------- หน้าต่างย่อย ---------- */
   const dlg = document.createElement('dialog'); dlg.id = 'ref'; document.body.append(dlg); dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
-  const body = x => x.kind === 'spell' ? campNote(x.name) + spellHtml(x.raw) : x.kind === 'item' ? campNote(x.name) + itemHtml(x.raw) : x.kind === 'monster' ? monsterHtml(x.raw) : ruleBody(x, true);
+  const body = x => x.kind === 'spell' ? campNote(x.name) + spellHtml(x.raw) : x.kind === 'item' ? campNote(x.name) + itemHtml(x.raw) : x.kind === 'monster' ? monsterHtml(x.raw) : ruleBody(x);
   const CATN = Object.fromEntries([...RULE_CATS, ...CAMP_CATS]);
-  const view = x => `${x.kind === 'monster' ? '' : `<h2>${esc(x.name)}</h2><p class="muted lk-sub">${esc([x.kind ? x.sub : CATN[x.cat], x.note, x.book].filter(Boolean).join(' · '))}</p>`}${x.off ? `<p class="warn">${esc(x.off)}</p>` : ''}${body(x)}`;
+  const view = x => `${x.kind === 'monster' ? '' : `<div class="dh">${!x.kind && x.tile ? `<span class="ic c-${x.cat}">${icon(x.tile[0])}</span>` : ''}<h2>${esc(x.name)}</h2></div><p class="muted lk-sub">${esc([x.kind ? x.sub : CATN[x.cat], x.note, x.book].filter(Boolean).join(' · '))}</p>`}${x.off ? `<p class="warn">${esc(x.off)}</p>` : ''}${body(x)}`;
   const showDlg = h => { dlg.innerHTML = `<div class="sb">${h}</div><div class="dlg-f"><button data-close>ปิด</button></div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
   async function openRef(ref) {
     const i = ref.indexOf(':'), k = ref.slice(0, i), n = low(ref.slice(i + 1)); showDlg('<p class="muted">กำลังโหลด…</p>');
@@ -93,7 +97,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go })
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-ref]'); if (r) { e.preventDefault(); openRef(r.dataset.ref); return; }
-    const c = e.target.closest('[data-cmd]'); if (c) navigator.clipboard?.writeText(c.dataset.cmd).then(() => { c.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { c.textContent = 'คัดลอก'; }, 1200); }).catch(() => {});
+    const c = e.target.closest('[data-cmd]'); if (c) navigator.clipboard?.writeText(c.dataset.cmd).then(() => { const t = c.querySelector('small'), o = t.textContent; if (o === 'คัดลอกแล้ว ✓') return; t.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { t.textContent = o; }, 1200); }).catch(() => {});
   });
   addEventListener('keydown', e => { if (e.key !== '/' || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector('dialog[open]')) return; const q = document.querySelector('.view.on .lk-q'); if (q) { e.preventDefault(); q.focus(); q.select(); } });
 
@@ -113,7 +117,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go })
       find.querySelectorAll('[data-kind]').forEach(b => { b.classList.toggle('sel', b.dataset.kind === kind); b.setAttribute('aria-pressed', b.dataset.kind === kind); });
       if (!s && kind === 'all') { res = []; const l = recent(); $('.lk-n').textContent = l.length ? 'เปิดล่าสุด' : ''; $('.lk-list').innerHTML = l.map(r => `<button data-rec="${esc(r.key)}" data-rk="${esc(r.kind)}"><b>${esc(r.name)}</b><small>${KN[r.kind] || 'กฎ'}</small></button>`).join('') || '<p class="muted">พิมพ์ชื่อด้านบน หรือเลือกประเภทเพื่อดูรายชื่อทั้งหมด</p>'; if (!cur) pane(null); return; }
       $('.lk-n').textContent = 'กำลังโหลด…';
-      const get = { spell: spells, item: items, monster: async () => mons(), rule: async () => [...campList, ...(await rules()).filter(r => !r.cmd)] }, ks = kind === 'all' ? Object.keys(get) : [kind];
+      const get = { spell: spells, item: items, monster: async () => mons(), rule: async () => [...campList.filter(c => !c.href), ...(await rules()).filter(r => !r.cmd)] }, ks = kind === 'all' ? Object.keys(get) : [kind];
       let bad = false; const lists = await Promise.all(ks.map(k => get[k]().catch(() => { bad = true; return []; }))); if (t !== turn) return;
       let l = lists.flat(); if (kind === 'spell' && lv !== '') l = l.filter(x => x.level === +lv); if (kind === 'item' && ra) l = l.filter(x => x.rarity === ra);
       res = s ? rank(l, s) : [...l].sort((a, b) => a.name.localeCompare(b.name)); const N = res.length, top = 200;
@@ -131,6 +135,6 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go })
   let findDraw = null; const openFind = s => { if (!findDraw) { findDraw = makeFind(); if (s != null) findDraw(s); } else findDraw(s); };
   let r = false, c = false; const toFind = s => { go('find'); openFind(s); };
   return { find: openFind, openRef,
-    rules() { if (!r) { r = true; library(rule, { cats: RULE_CATS, load: rules, hint: 'ค้นกฎ เช่น ล้ม, จับ, Cover, ตกจากที่สูง', other: ['ค้นใน Spell, Magic Item และมอน', toFind] }); } },
-    camp() { if (!c) { c = true; library(camp, { cats: CAMP_CATS, load: () => campList, hint: 'ค้นกฎแคมเปญ เช่น Wish, Charm, DM Point', other: ['ค้นใน Spell, Magic Item, มอน และกฎด่วน', toFind] }); } } };
+    rules() { if (!r) { r = true; library(rule, { cats: RULE_CATS, open: x => showDlg(view(x)), load: rules, hint: 'ค้นกฎ เช่น ล้ม, จับ, Cover, ตกจากที่สูง', other: ['ค้นใน Spell, Magic Item และมอน', toFind] }); credit(rule); } },
+    camp() { if (!c) { c = true; library(camp, { cats: CAMP_CATS, open: x => showDlg(view(x)), load: () => campList, hint: 'ค้นกฎแคมเปญ เช่น Wish, Charm, DM Point', other: ['ค้นใน Spell, Magic Item, มอน และกฎด่วน', toFind] }); credit(camp); } } };
 }

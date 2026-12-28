@@ -1,6 +1,6 @@
 // ทดสอบดาเมจเลขตายตัว ชื่อมอน และคำสั่งของหน้าคุมมอน: node tests/avrae.mjs (ไม่ต้องต่อเน็ต)
 import assert from 'node:assert/strict';
-import { buildCommands, chunkMultiline, actionsOf } from '../js/avrae.js?v=4';
+import { buildCommands, chunkMultiline, actionsOf } from '../js/avrae.js?v=5';
 import { rosterOf, attackCmd, saveCmd, perDay, spellsOf, spellCmd } from '../js/run.js';
 const m = { name: 'Bat', cr: '0', hp: { average: 1 }, ac: [12], dex: 15, action: [
   { name: 'Bite', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}1 Piercing damage.'] },

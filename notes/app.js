@@ -1,6 +1,6 @@
 // สมุดบันทึก DM: โพสต์พร้อม Tag และรูป เจ้าของแก้เอง DM คนอื่นเพิ่มต่อท้ายได้ / ข้อมูลทั้งหมดมาจาก Worker ของ halcyon-desk (worker/codex.js) หลังตรวจ role แล้ว
 // ห้ามใส่เนื้อหาของโพสต์ลงใน repo นี้ เพราะ repo เปิดสาธารณะ
-import { call, gate, login, esc } from '../js/shell.js?v=6';
+import { call, gate, login, esc, API } from '../js/shell.js?v=6';
 import { ICON } from '../js/icons.js?v=5';
 
 const ATLAS = new URL('../../Halcyon-Chronicle-Atlas/', location.href).href, NOTION = 'https://www.notion.so/';
@@ -36,7 +36,17 @@ async function loadWorld() {
 }
 
 /* ---------- รูป: รูปที่อัปโหลดต้องส่ง token จึงดึงผ่าน call แล้วค่อยใส่ใน img ---------- */
-const got = new Map(), pic = (v, small) => { if (!v.startsWith('i:')) return Promise.resolve(v); const k = v.slice(2) + (small ? '?small' : ''); if (!got.has(k)) got.set(k, call('/codex/image/' + k).then(x => x.data).catch(e => { got.delete(k); throw e; })); return got.get(k); };
+// "i:" = รูปที่ DM อัป, "w:" = ภาพในหน้าเทพหรือดินแดนของ Notion (Worker เก็บสำเนาที่ย่อแล้ว), อย่างอื่นคือลิงก์
+const got = new Map(), pic = (v, small) => { if (!/^[iw]:/.test(v)) return Promise.resolve(v); const k = (v[0] === 'i' ? 'image/' : 'world/') + v.slice(2) + (small ? '?small' : ''); if (!got.has(k)) got.set(k, fresh(v).then(() => call('/codex/' + k)).then(x => x.data).catch(e => { got.delete(k); throw e; })); return got.get(k); };
+/** ภาพจาก Notion ที่ยังไม่เคยเก็บหรือหน้าถูกแก้: ขอไฟล์จริงมาย่อในเครื่องแล้วเก็บให้ทุกคนใช้ ทำทีละ 3 ภาพ ถ้าพลาดใช้ภาพที่เก็บไว้เดิม */
+const line = [null, null, null].map(() => Promise.resolve()); let turn = 0;
+const checked = new Map();
+function fresh(v) {
+  const x = v[0] === 'w' && all.get('n:' + v.slice(2)); if (!x || !x.old) return Promise.resolve();
+  if (!checked.has(v)) { const i = turn++ % line.length; checked.set(v, line[i] = line[i].then(async () => { try { const f = await file(`/codex/world/${x.id}/source`); if (f) await call('/codex/world', { id: x.id, ...await shrink(f) }); } catch { /* ลองใหม่ตอนโหลดหน้าครั้งหน้า */ } })); }
+  return checked.get(v);
+}
+async function file(path) { const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('hd_token') } }); if (!r.ok) throw new Error(path); return /^image\//.test(r.headers.get('Content-Type')) ? r.blob() : null; }
 const seen = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seen.unobserve(x.target); fillPic(x.target); } }, { rootMargin: '300px' });
 const fillPic = async i => { const { pic: v, big } = i.dataset; try { i.src = await pic(v, !big); } catch { i.remove(); } };
 const img = (v, big, alt = '') => `<img alt="${esc(alt)}" referrerpolicy="no-referrer" data-pic="${esc(v)}"${big ? ' data-big="1"' : ''}>`;
@@ -128,7 +138,7 @@ function pics(box, v, changed, busy) {
   const err = t => { box.querySelector('.err').textContent = t || ''; };
   const take = async files => {
     err(); files = [...files].filter(f => f.type.startsWith('image/')); if (!files.length) return; busy(1);
-    for (const f of files) { if (v.imgs.length >= 6) { err(MSG.many_img); break; } err('กำลังอัปโหลด ' + f.name + '…'); try { const s = await shrink(f), r = await call('/codex/image', s); got.set(r.img.slice(2), Promise.resolve(s.big)); got.set(r.img.slice(2) + '?small', Promise.resolve(s.small)); if (v.imgs.length < 6) v.imgs.push(r.img); err(); draw(); } catch (e) { err(e.code === 'network' ? e.message : say(e)); break; } }
+    for (const f of files) { if (v.imgs.length >= 6) { err(MSG.many_img); break; } err('กำลังอัปโหลด ' + f.name + '…'); try { const s = await shrink(f), r = await call('/codex/image', s); got.set('image/' + r.img.slice(2), Promise.resolve(s.big)); got.set('image/' + r.img.slice(2) + '?small', Promise.resolve(s.small)); if (v.imgs.length < 6) v.imgs.push(r.img); err(); draw(); } catch (e) { err(e.code === 'network' ? e.message : say(e)); break; } }
     busy(-1);
   };
   const link = () => { const i = box.querySelector('[type=url]'), t = i.value.trim(); err(); if (!t) return; let u; try { u = new URL(t); } catch { return err(MSG.bad_img); } if (u.protocol !== 'https:') return err(MSG.bad_img); if (/(^|\.)discordapp\.(com|net)$/.test(u.hostname)) return err(MSG.img_discord); if (v.imgs.length >= 6) return err(MSG.many_img); if (!v.imgs.includes(u.href)) v.imgs.push(u.href); i.value = ''; draw(); };

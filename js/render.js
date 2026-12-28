@@ -60,7 +60,7 @@ export function initMod(m) {
 /* ---------- ตัดแท็ก ---------- */
 const ATK = { mw: 'Melee Weapon Attack:', rw: 'Ranged Weapon Attack:', ms: 'Melee Spell Attack:', rs: 'Ranged Spell Attack:', 'mw,rw': 'Melee or Ranged Weapon Attack:', 'ms,rs': 'Melee or Ranged Spell Attack:', m: 'Melee Attack Roll:', r: 'Ranged Attack Roll:', 'm,r': 'Melee or Ranged Attack Roll:' };
 const ABN = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
-function tag(t, body) {
+export function tag(t, body) {
   const [a, ...rest] = body.split('|');
   switch (t) {
     case 'hit': return sgn(+a);
@@ -77,6 +77,8 @@ function tag(t, body) {
     case 'actResponse': return 'Response:';
     case 'recharge': return a ? `(Recharge ${a}${+a < 6 ? '–6' : ''})` : '(Recharge 6)';
     case 'chance': return a + ' percent';
+    case 'filter': case 'book': case 'adventure': case 'link': return a; // ตัวที่ 2–3 เป็นที่อยู่ ไม่ใช่ข้อความ
+    case 'quickref': return rest[3] || a;
     case 'hitYourSpellAttack': return 'your spell attack modifier';
     case 'dcYourSpellSave': return 'your spell save DC';
     default: return rest.length >= 2 && rest[1] ? rest[1] : a;

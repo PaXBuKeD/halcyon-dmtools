@@ -1,11 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=4';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=4';
 import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=4';
-import { rulesStatic, rulesFromData, campaign, npcNames, TIERS } from './screen.js';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js';
-import { regionPool, generate } from './random.js';
+import { npcNames, TIERS } from './screen.js?v=4';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=4';
+import { regionPool, generate } from './random.js?v=4';
 import { runPage, rosterOf } from './run.js?v=4';
 import { ready, call } from './shell.js?v=4';
+import { lookupPages, items as loadItems } from './lookup.js?v=4';
+import { rich, inline } from './rich.js?v=4';
 
 {
 const $ = s => document.querySelector(s);
@@ -27,13 +29,13 @@ const state = {
 const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('pcs', state.pcs); ls.set('saved', state.saved); };
 
 /* ---------- แท็บ ---------- */
-const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', run: 'คุมมอน', find: 'ค้นหา Spell, Item และมอน', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
+const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', run: 'คุมมอน', find: 'ค้นหารวม', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
 const opened = new Set();
 function show(v) {
   $('#vt').textContent = VIEWS[v]; document.title = VIEWS[v] + ' · Halcyon DM';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   if (history.replaceState) history.replaceState(null, '', '#' + v); dispatchEvent(new Event('dm-view')); // ให้เมนูรู้ว่าอยู่หน้าไหน
-  if (!opened.has(v)) { opened.add(v); if (v === 'rules') loadRules(); if (v === 'camp') $('#campBox').innerHTML = campaign(); }
+  if (!opened.has(v)) { opened.add(v); if (v === 'rules') look.rules(); if (v === 'camp') look.camp(); if (v === 'find') look.find(); }
   if (v === 'run') run.draw();
   if (v === 'rand') renderRandPanel();
 }
@@ -41,7 +43,7 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1).replace(
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]'); if (!c) return;
   const el = document.getElementById(c.dataset.copy); if (!el) return;
-  navigator.clipboard?.writeText(el.textContent).then(() => { const o = c.textContent; c.textContent = 'ก๊อปแล้ว ✓'; setTimeout(() => c.textContent = o, 1200); }).catch(() => {});
+  navigator.clipboard?.writeText(el.textContent).then(() => { const o = c.textContent; c.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => c.textContent = o, 1200); }).catch(() => {});
 });
 
 /* ---------- โหลดข้อมูล ---------- */
@@ -74,7 +76,7 @@ async function loadSelected() {
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
   status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
-  renderList(); renderEnc(); renderRandPanel(); run.ready();
+  renderList(); renderEnc(); renderRandPanel(); run.ready(); if (opened.has('find')) look.find();
 }
 
 /* ---------- แหล่งข้อมูล ---------- */
@@ -151,15 +153,14 @@ document.addEventListener('click', e => {
 
 /* ---------- Stat block ---------- */
 let sbKey = null;
-function openSB(k) {
-  const m = byKey.get(k); if (!m) return; sbKey = k;
+function sbHtml(m, cmds) {
   const pb = pbOf(m), init = initMod(m);
-  const sec = (title, arr) => arr?.length ? `<h3>${title}</h3>` + arr.map(a => `<p><b>${esc(strip(a.name || ''))}.</b> ${esc(entriesText(a.entries))}</p>`).join('') : '';
+  const sec = (title, arr) => arr?.length ? `<h3>${title}</h3><div class="prose">${arr.map(a => rich({ name: strip(a.name || ''), entries: a.entries })).join('')}</div>` : '';
   const sv = Object.entries(m.save || {}).map(([k2, v]) => `${k2.toUpperCase()} ${v}`).join(', ');
   const sk = Object.entries(m.skill || {}).filter(([k2]) => k2 !== 'other').map(([k2, v]) => `${k2} ${v}`).join(', ');
-  const spells = (m.spellcasting || []).map(sc => `<p><b>${esc(strip(sc.name || 'Spellcasting'))}.</b> ${esc(entriesText(sc.headerEntries))}</p>`).join('');
+  const spells = (m.spellcasting || []).map(sc => rich({ name: strip(sc.name || 'Spellcasting'), entries: sc.headerEntries || [''] })).join('');
   const sn = spellNames(m);
-  $('#sb').innerHTML = `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}</div>
+  return `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}</div>
     <p><b>AC</b> ${esc(acText(m))} · <b>Initiative</b> ${sgn(init.mod)}${init.adv ? ' (Adv)' : ''}</p>
     <p><b>HP</b> ${hpOf(m)}${hpFormula(m) ? ` (${esc(hpFormula(m))})` : ''} · <b>Speed</b> ${esc(speedText(m))}</p>
     <div class="ab">${ABIL.map(a => `<div><small>${a.toUpperCase()}</small>${m[a] ?? 10} (${sgn(mod(m[a]))})</div>`).join('')}</div>
@@ -169,13 +170,13 @@ function openSB(k) {
     ${m.immune ? `<p><b>Immunities</b> ${esc(listJoin(m.immune, 'immune'))}${condImm(m) ? '; ' + esc(condImm(m)) : ''}</p>` : condImm(m) ? `<p><b>Condition Immunities</b> ${esc(condImm(m))}</p>` : ''}
     <p><b>Senses</b> ${esc(sensesText(m))}</p><p><b>Languages</b> ${esc(langText(m) || '—')}</p>
     <p><b>CR</b> ${esc(crStr(m))} (XP ${fmt(xpOf(m))}; PB +${pb})</p>
-    ${sec('Traits', m.trait)}${spells}${sn.length ? `<p class="muted">Spell: ${esc(sn.join(', '))}</p>` : ''}
+    ${sec('Traits', m.trait)}${spells}${sn.length ? `<p>Spell: ${sn.map(n => inline(`{@spell ${n}}`)).join(', ')}</p>` : ''}
     ${sec('Actions', m.action)}${sec('Bonus Actions', m.bonus)}${sec('Reactions', m.reaction)}
-    ${m.legendary ? `<h3>Legendary Actions</h3>${m.legendaryHeader ? `<p>${esc(entriesText(m.legendaryHeader))}</p>` : ''}` + m.legendary.map(a => `<p><b>${esc(strip(a.name || ''))}.</b> ${esc(entriesText(a.entries))}</p>`).join('') : ''}
+    ${m.legendary ? `<h3>Legendary Actions</h3>${m.legendaryHeader ? `<p>${esc(entriesText(m.legendaryHeader))}</p>` : ''}` + m.legendary.map(a => rich({ name: strip(a.name || ''), entries: a.entries })).join('') : ''}
     ${sec('Mythic Actions', m.mythic)}
-    <h3>คำสั่ง Avrae</h3>${buildCommands(m).lines.map((l, i) => `<div class="cmd"><button data-copy="sbc${i}">ก๊อป</button><pre id="sbc${i}">${esc(l)}</pre></div>`).join('')}`;
-  $('#dlg').showModal();
+    ${cmds ? '<h3>คำสั่ง Avrae</h3>' + buildCommands(m).lines.map((l, i) => `<div class="cmd"><button data-copy="sbc${i}">คัดลอก</button><pre id="sbc${i}">${esc(l)}</pre></div>`).join('') : ''}`;
 }
+function openSB(k) { const m = byKey.get(k); if (!m) return; sbKey = k; $('#sb').innerHTML = sbHtml(m, true); $('#dlg').showModal(); }
 $('#dlgClose').onclick = () => $('#dlg').close();
 $('#dlgAdd').onclick = () => { if (sbKey) addEnc(sbKey); $('#dlg').close(); };
 
@@ -229,10 +230,10 @@ function renderAvrae() {
   if ($('#optMulti').checked) {
     const chunks = chunkMultiline(blocks.flatMap(b => b.lines));
     html += `<p class="muted">วางใน Discord ทีละข้อความ (${chunks.length} ข้อความ) Avrae จะรันทีละคำสั่ง รอให้จบก่อนวางข้อความถัดไป</p>`;
-    html += chunks.map(c => `<div class="cmd"><button data-copy="av${id}">ก๊อป</button><pre id="av${id++}">${esc(c)}</pre></div>`).join('');
+    html += chunks.map(c => `<div class="cmd"><button data-copy="av${id}">คัดลอก</button><pre id="av${id++}">${esc(c)}</pre></div>`).join('');
   } else {
-    html += '<p class="muted">Avrae รันได้ 1 คำสั่งต่อ 1 ข้อความ ก๊อปทีละบรรทัด หรือติ๊ก "รวมเป็นข้อความเดียว"</p>';
-    html += blocks.map(b => `<p style="margin:12px 0 0"><b>${esc(b.title)}</b></p>` + b.lines.map(l => `<div class="cmd"><button data-copy="av${id}">ก๊อป</button><pre id="av${id++}">${esc(l)}</pre></div>`).join('')).join('');
+    html += '<p class="muted">Avrae รันได้ 1 คำสั่งต่อ 1 ข้อความ คัดลอกทีละบรรทัด หรือติ๊ก "รวมเป็นข้อความเดียว"</p>';
+    html += blocks.map(b => `<p style="margin:12px 0 0"><b>${esc(b.title)}</b></p>` + b.lines.map(l => `<div class="cmd"><button data-copy="av${id}">คัดลอก</button><pre id="av${id++}">${esc(l)}</pre></div>`).join('')).join('');
   }
   html += '<p class="muted">วางครบแล้วกด "ไปหน้าคุมมอน" ที่นั่นมีปุ่มคัดลอกคำสั่งใช้ท่าของมอนแต่ละตัว</p>';
   $('#avrae').innerHTML = html;
@@ -354,54 +355,8 @@ $('#runNew').onclick = () => toRun(false); $('#runAdd').onclick = () => { // ม
   const have = new Set(run.names().map(n => n.toLowerCase())), dup = state.enc.filter(e => e.count === 1).map(e => e.name || byKey.get(e.key)?.name || '').filter(n => have.has(n.toLowerCase()));
   if (dup.length) { $('#runDup').textContent = `มี ${dup.join(', ')} อยู่แล้ว ตั้งชื่ออื่นในช่องชื่อมอนก่อน แล้วคัดลอกคำสั่งใหม่`; return; } toRun(true); }; $('#runGo').onclick = () => { $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 
-/* ---------- กฎด่วน ---------- */
-let rulesData = null;
-async function loadRules() {
-  $('#rulesBox').innerHTML = rulesStatic() + '<div class="card muted" id="rulesLoading">กำลังโหลด Condition และ Action…</div>';
-  try {
-    rulesData = rulesData || await Promise.all([getJSON(SRC + 'conditionsdiseases.json'), getJSON(SRC + 'actions.json'), getJSON(SRC + 'variantrules.json')]);
-    const [cd, ac, vr] = rulesData;
-    const conds = cd.condition.filter(c => c.source === 'XPHB'), acts = ac.action.filter(a => a.source === 'XPHB'), gl = vr.variantrule.filter(v => v.source === 'XPHB');
-    $('#rulesBox').innerHTML = rulesStatic() + rulesFromData(conds, acts, gl);
-  } catch (e) { $('#rulesLoading').textContent = 'โหลดไม่สำเร็จ: ' + e.message; }
-}
-
-/* ---------- ค้นหา ---------- */
-const cache = {};
-async function dataset(kind) {
-  if (cache[kind]) return cache[kind];
-  $('#fnote').textContent = 'กำลังโหลดข้อมูล…';
-  if (kind === 'spell') {
-    const idx = await getJSON(SRC + 'spells/index.json');
-    const files = await Promise.all(Object.values(idx).map(f => getJSON(SRC + 'spells/' + f).catch(() => ({ spell: [] }))));
-    const all = files.flatMap(f => f.spell || []);
-    const newer = new Set(all.filter(s => s.source === 'XPHB').map(s => s.name.toLowerCase()));
-    cache.spell = all.filter(s => s.source === 'XPHB' || !newer.has(s.name.toLowerCase()) || s.source !== 'PHB')
-      .map(s => ({ name: s.name, sub: `Level ${s.level || 'Cantrip'} · ${s.source}`, text: () => entriesText(s.entries) + (s.entriesHigherLevel ? '\n' + entriesText(s.entriesHigherLevel) : '') }));
-  } else if (kind === 'item') {
-    const d = await getJSON(SRC + 'items.json');
-    cache.item = d.item.filter(i => i.rarity && i.rarity !== 'none').map(i => ({ name: i.name, sub: `${i.rarity}${i.reqAttune ? ' · Attunement' : ''} · ${i.source}`, text: () => entriesText(i.entries), raw: i }));
-  } else if (kind === 'cond') {
-    const d = rulesData ? rulesData[0] : await getJSON(SRC + 'conditionsdiseases.json');
-    cache.cond = [...d.condition, ...(d.disease || []), ...(d.status || [])].filter(c => c.source === 'XPHB' || c.source === 'XDMG').map(c => ({ name: c.name, sub: c.source, text: () => entriesText(c.entries) }));
-  } else if (kind === 'monster') {
-    return B.list.map(m => ({ name: m.name, sub: `CR ${crStr(m)} · ${srcName[m._from] || m.source}`, key: keyOf(m) }));
-  }
-  $('#fnote').textContent = '';
-  return cache[kind];
-}
-let fTimer;
-async function find() {
-  const q = $('#fq').value.trim().toLowerCase(), kind = $('#fkind').value;
-  const ds = await dataset(kind);
-  const res = ds.filter(x => !q || x.name.toLowerCase().includes(q)).slice(0, 60);
-  $('#fnote').textContent = `${res.length}${res.length === 60 ? '+' : ''} รายการ`;
-  $('#fres').innerHTML = res.map((x, i) => x.key ? `<div class="fr"><span class="n" data-sb="${esc(x.key)}" style="cursor:pointer;font-weight:600">${esc(x.name)}</span> <span class="muted">${esc(x.sub)}</span></div>`
-    : `<details class="fr" data-fi="${i}"><summary><b>${esc(x.name)}</b> <span class="muted">${esc(x.sub)}</span></summary><div></div></details>`).join('');
-  $$('#fres details').forEach(d => d.addEventListener('toggle', () => { if (d.open && !d.lastChild.textContent) d.lastChild.textContent = res[+d.dataset.fi].text(); }, { once: false }));
-}
-$('#fq').addEventListener('input', () => { clearTimeout(fTimer); fTimer = setTimeout(find, 200); });
-$('#fkind').onchange = find;
+/* ---------- เปิดหา (js/lookup.js) ---------- */
+const look = lookupPages({ find: $('#findBox'), rule: $('#rulesBox'), camp: $('#campBox'), monsters: () => B.list, monsterHtml: m => sbHtml(m), ls, go: v => { show(v); scrollTo(0, 0); } });
 
 /* ---------- สุ่มรางวัล ---------- */
 const RAR = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];
@@ -409,14 +364,14 @@ $('#lTier').innerHTML = TIERS.map((t, i) => `<option value="${i}">${t.tier} · L
 $('#lRoll').onclick = async () => {
   const t = TIERS[+$('#lTier').value];
   const gp = Math.round((t.min + Math.random() * (t.max - t.min)) / 10) * 10;
-  const items = (await dataset('item')).map(x => x.raw).filter(i => ['XDMG', 'TCE', 'FTD'].includes(i.source) && RAR.includes(i.rarity)
+  const items = (await loadItems()).map(x => x.raw).filter(i => ['XDMG', 'TCE', 'FTD'].includes(i.source) && RAR.includes(i.rarity)
     && !i.sentient && !/^(Manual of (Bodily Health|Gainful Exercise|Quickness of Action)|Tome of (Clear Thought|Leadership and Influence|Understanding)|Deck of Many Things)$/i.test(i.name));
   const cap = RAR.indexOf(t.rarity.toLowerCase());
   const pickFrom = f => { const a = items.filter(f); return a[Math.floor(Math.random() * a.length)]; };
   const isCons = i => ['P', 'SC'].includes(String(i.type || '').split('|')[0]);
   const out = [pickFrom(i => RAR.indexOf(i.rarity) === cap && !isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) < cap && RAR.indexOf(i.rarity) >= Math.max(0, cap - 2) && !isCons(i)),
     pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i))].filter(Boolean);
-  $('#lOut').innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><b>${esc(i.name)}</b> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} · ${esc(i.source)}${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
+  $('#lOut').innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><button type="button" class="ref" data-ref="item:${esc(i.name)}">${esc(i.name)}</button> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} ${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
 };
 
 /* ---------- NPC + ลูกเต๋า ---------- */

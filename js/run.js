@@ -1,6 +1,7 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js';
+import { esc, strip, entriesText, crStr, acText, hpOf, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=4';
+import { rich, inline } from './rich.js?v=4';
 import { actionsOf, clean } from './avrae.js?v=4';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
@@ -63,7 +64,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
     const btn = !a.dmg ? a.kind === 'attack' ? copy(`${attackCmd(c.name, { ...a, av: a.name }, [], st)} custom -b ${a.hit}${tg.map(([n]) => ` -t ${q(n)}`).join('')}`, 'คัดลอกทอยโจมตี', use, { cls: 'pri' }) : '' : a.kind === 'save' ? copy(saveCmd(a, tg), tg.length > 1 ? `ให้ทุกเป้าทอย ${a.save} Save` : `ทอย ${a.save} Save`) + copy(attackCmd(c.name, a, tg, st), 'ใส่ Damage', use, { cls: 'pri' })
       : copy(attackCmd(c.name, a, tg, st), 'คัดลอกคำสั่ง', use, { cls: 'pri' });
     const only = !a.dmg && a.kind === 'save' ? copy(saveCmd(a, tg), `ทอย ${a.save} Save`) : '';
-    return `<article class="act ${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><p>${esc(a.full)}</p>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
+    return `<article class="act ${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><div class="prose">${rich(a.entries)}</div>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
   }
   function detail(c) {
     const m = monster(c.key); if (!m) return `<div class="card"><h2>${esc(c.name)}</h2><p>${loading ? 'กำลังโหลดข้อมูลมอน…' : 'ไม่มีมอนตัวนี้ในแหล่งข้อมูลที่เปิดไว้ เปิดเล่มนั้นที่หน้าแหล่งข้อมูลมอน'}</p></div>`;
@@ -86,10 +87,10 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
       <div class="row"><select id="rAdv" aria-label="Advantage"><option value="">ทอยปกติ</option><option value="adv"${st.adv === 'adv' ? ' selected' : ''}>Advantage</option><option value="dis"${st.adv === 'dis' ? ' selected' : ''}>Disadvantage</option></select>
       <label class="row">โจมตีเป้าละ <input id="rTimes" type="number" min="1" max="9" value="${st.times}"> ครั้ง</label></div>
       <p class="muted">กดชื่อ 1 ครั้ง = เป้า, 2 ครั้ง = ผ่าน Save (โดนครึ่งหรือไม่โดนตามท่า), 3 ครั้ง = เอาออก</p></div>
-    ${multi ? `<p class="multi"><b>Multiattack</b> ${esc(multi.full)}</p>` : ''}
+    ${multi ? `<div class="multi prose">${rich({ name: 'Multiattack', entries: multi.entries })}</div>` : ''}
     ${G.map(([g, t]) => { const l = acts.filter(a => a.group === g && a.kind !== 'multi'); return l.length ? `<h3>${t}</h3>${l.map(a => card(c, m, a)).join('')}` : ''; }).join('')}
-    ${sp.list.length ? `<h3>Spell</h3><p class="muted">${[sp.dc && `Save DC ${sp.dc}`, sp.hit != null && `โจมตี ${sgn(sp.hit)}`].filter(Boolean).join(' · ')}</p><div class="spl">${sp.list.map(s => { const k = 's:' + (s.share || s.name), n = s.limit < 0 ? 1 : s.limit; return `<div class="${n && (c.used[k] || 0) >= n ? 'spent' : ''}"><span><b>${esc(s.name)}</b> <span class="muted">${esc(s.note)}</span></span>${n ? pips(k, n, c, '') : ''}${copy(spellCmd(c.name, s, sp, tg), 'คัดลอก', n ? [k, n] : s.la && c.la ? ['la', c.la] : null)}</div>`; }).join('')}</div>` : ''}
-    ${m.trait?.length ? `<h3>Trait</h3>${m.trait.map(t => `<p class="trait"><b>${esc(strip(t.name || ''))}.</b> ${esc(entriesText(t.entries))}</p>`).join('')}` : ''}
+    ${sp.list.length ? `<h3>Spell</h3><p class="muted">${[sp.dc && `Save DC ${sp.dc}`, sp.hit != null && `โจมตี ${sgn(sp.hit)}`].filter(Boolean).join(' · ')}</p><div class="spl">${sp.list.map(s => { const k = 's:' + (s.share || s.name), n = s.limit < 0 ? 1 : s.limit; return `<div class="${n && (c.used[k] || 0) >= n ? 'spent' : ''}"><span>${inline(`{@spell ${s.name}}`)} <span class="muted">${esc(s.note)}</span></span>${n ? pips(k, n, c, '') : ''}${copy(spellCmd(c.name, s, sp, tg), 'คัดลอก', n ? [k, n] : s.la && c.la ? ['la', c.la] : null)}</div>`; }).join('')}</div>` : ''}
+    ${m.trait?.length ? `<h3>Trait</h3>${`<div class="prose">${m.trait.map(t => rich({ name: strip(t.name || ''), entries: t.entries })).join('')}</div>`}` : ''}
     <p class="muted">${esc(sensesText(m))} · ภาษา ${esc(langText(m) || '—')}</p>
     <details class="card"><summary><b>แก้ HP และ Condition ใน Avrae</b></summary><div class="row" style="margin-top:10px"><label class="row">HP <input id="rHp" type="number" placeholder="-7"></label><button data-do="hp">คัดลอก</button>
       <select id="rCond" aria-label="Condition">${CONDS.map(x => `<option>${x}</option>`).join('')}</select><button data-do="cond">คัดลอกใส่</button><button data-do="uncond">คัดลอกเอาออก</button>${copy(`!i remove ${nm}`, 'เอาออกจาก Combat')}</div></details>`;

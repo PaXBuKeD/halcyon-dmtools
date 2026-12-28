@@ -130,27 +130,10 @@ dialog::backdrop{background:#0008}
 <!-- ===== คุมมอน (js/run.js) ===== -->
 <section class="view" id="v-run"><div id="runBox"></div></section>
 
-<!-- ===== กฎด่วน ===== -->
-<style>
-.cols{columns:3 380px;column-gap:14px}.cols .card{overflow-x:auto;break-inside:avoid;margin-bottom:14px}
-.cols table{width:100%;border-collapse:collapse;font-size:14px}.cols td{padding:3px 4px;border-bottom:1px solid var(--line)}
-details.rule{border-bottom:1px solid var(--line);padding:4px 0}details.rule summary{cursor:pointer;font-weight:600}
-details.rule div{font-size:14px;white-space:pre-line;padding:4px 0 6px}
-</style>
-<section class="view" id="v-rules"><div class="cols" id="rulesBox"></div></section>
-
-<!-- ===== กฎแคมเปญ ===== -->
-<section class="view" id="v-camp"><div class="cols" id="campBox"></div></section>
-
-<!-- ===== ค้นหา ===== -->
-<style>#fres{max-height:60vh;overflow:auto}.fr{padding:8px 0;border-bottom:1px solid var(--line)}.fr summary{cursor:pointer}.fr div{font-size:14px;white-space:pre-line;margin-top:4px}</style>
-<section class="view" id="v-find">
-  <div class="card" style="max-width:900px">
-      <div class="row"><input id="fq" type="search" placeholder="ชื่อ Spell / Item / มอน / Condition" style="flex:1"><select id="fkind"><option value="spell">Spell</option><option value="item">Magic Item</option><option value="monster">มอน</option><option value="cond">Condition</option></select></div>
-      <div class="muted" id="fnote" style="margin-top:6px"></div>
-      <div id="fres"></div>
-  </div>
-</section>
+<!-- ===== เปิดหา: กฎด่วน กฎแคมเปญ ค้นหา (js/lookup.js) ===== -->
+<section class="view" id="v-rules"><div id="rulesBox"></div></section>
+<section class="view" id="v-camp"><div id="campBox"></div></section>
+<section class="view" id="v-find"><div id="findBox"></div></section>
 
 <!-- ===== สุ่มรางวัล ชื่อ และเต๋า ===== -->
 <section class="view" id="v-roll">

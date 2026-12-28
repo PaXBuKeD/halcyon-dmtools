@@ -1,5 +1,5 @@
 // เนื้อหา DM Screen: กฎด่วน (ส่วนที่ดึงจากข้อมูลโหลดตอนใช้งาน) + กฎแคมเปญ Halcyon Chronicles
-import { esc, entriesText, BUDGET, CR_XP } from './render.js';
+import { esc, BUDGET, CR_XP } from './render.js?v=4';
 
 const NOTION = id => `https://app.notion.com/p/${id}`;
 export const TIERS = [
@@ -9,39 +9,20 @@ export const TIERS = [
   { tier: 'Tier 4', title: 'Halcyon (ฮาลซีออน)', lv: '17–20', min: 50000, max: 100000, rarity: 'Legendary', badge: 'ป้ายดำ', uncommon: 10, common: 5, charm: 5, blessing: 1, boon: 1 }
 ];
 const n = x => x.toLocaleString('en-US');
-const card = (title, body) => `<div class="card"><h3>${title}</h3>${body}</div>`;
-const tbl = rows => `<table>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`;
-const det = (name, text) => `<details class="rule"><summary>${esc(name)}</summary><div>${esc(text)}</div></details>`;
+const tbl = (head, rows) => `<div class="scroll"><table class="tb"><tr>${head.map(c => `<th>${c}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const link = (id, t) => `<a href="${id.includes('/') ? id : NOTION(id)}"${id.includes('/') ? '' : ' target="_blank" rel="noopener"'}>${t}${id.includes('/') ? '' : ' ↗'}</a>`;
 
-/* ---------- กฎด่วน ---------- */
-export function rulesStatic() {
-  return [
-    card('Difficulty Class', tbl([['ง่ายมาก', 5], ['ง่าย', 10], ['ปานกลาง', 15], ['ยาก', 20], ['ยากมาก', 25], ['แทบเป็นไปไม่ได้', 30]])),
-    card('Cover', tbl([['Half Cover', '+2 AC และ Dex Save'], ['Three-Quarters', '+5 AC และ Dex Save'], ['Total Cover', 'เล็งเป้าตรง ๆ ไม่ได้']])),
-    card('งบ XP ต่อ Character (2024)', `<div class="scroll">${tbl([['<b>Lv</b>', '<b>Low</b>', '<b>Moderate</b>', '<b>High</b>'], ...BUDGET.slice(1).map((b, i) => [i + 1, n(b[0]), n(b[1]), n(b[2])])])}</div>`),
-    card('XP ตาม CR', `<div class="scroll">${tbl(Object.entries(CR_XP).reduce((rows, [c, x], i) => { if (i % 2 === 0) rows.push([c, n(x)]); else rows[rows.length - 1].push(c, n(x)); return rows; }, []))}</div>`),
-    card('คำสั่ง Avrae ที่ DM ใช้บ่อย', `<pre>!i begin            เริ่ม Combat ในห้องนี้
-!i next             ตาถัดไป (!i n)
-!i list             ดูลำดับทั้งหมด
-!i a "ท่า" -t เป้า   มอนที่ถึงตาโจมตี
-!i aoo มอน "ท่า" -t เป้า  Opportunity Attack
-!i hp ชื่อ -10       ลด HP
-!i effect ชื่อ "Prone"  ใส่ Condition
-!i re ชื่อ "Prone"   เอาออก
-!i remove ชื่อ       เอาออกจาก Combat
-!i end              จบ Combat</pre>`)
-  ].join('');
-}
-export function rulesFromData(conds, actions, glossary) {
-  const pin = ['Cover', 'Difficult Terrain', 'Grappling', 'Death Saving Throw', 'Knocking Out a Creature', 'Lightly Obscured', 'Heavily Obscured', 'Dim Light', 'Darkness', 'Jumping', 'Long Jump', 'High Jump', 'Breaking Objects', 'Damage Threshold', 'Improvised Weapons', 'Short Rest', 'Long Rest', 'Temporary Hit Points', 'Critical Hit', 'Hover', 'Flying', 'Swimming', 'Climbing', 'Crawling', 'Simultaneous Effects', 'Telepathy', 'Teleportation', 'Shape-Shifting', 'Illusions', 'Possession', 'Hazard', 'Curses'];
-  return [
-    card('Condition', conds.map(c => det(c.name, entriesText(c.entries))).join('')),
-    card('Action ในรอบต่อสู้', actions.map(a => det(a.name, entriesText(a.entries))).join('')),
-    card('อภิธานศัพท์กฎที่ใช้บ่อย', glossary.filter(g => pin.includes(g.name)).sort((a, b) => pin.indexOf(a.name) - pin.indexOf(b.name)).map(g => det(g.name, entriesText(g.entries))).join(''))
-  ].join('');
-}
+/* ---------- ตารางตัวเลขในหน้ากฎด่วน ---------- */
+export const TABLES = [
+  { name: 'Difficulty Class', words: 'dc ยาก ง่าย', html: tbl(['ความยาก', 'DC'], [['ง่ายมาก', 5], ['ง่าย', 10], ['ปานกลาง', 15], ['ยาก', 20], ['ยากมาก', 25], ['แทบเป็นไปไม่ได้', 30]]) },
+  { name: 'Damage ที่คิดเอง (Improvised Damage)', words: 'กับดัก ลาวา ไฟ ฟ้าผ่า', html: tbl(['Level', 'พอเจ็บ', 'ถึงตายได้'], [['1–4', '1d10', '2d10'], ['5–10', '2d10', '4d10'], ['11–16', '4d10', '10d10'], ['17–20', '10d10', '18d10']]) + '<ul><li>1d10 ถ่านไฟลวก ชั้นหนังสือหล่นทับ</li><li>2d10 ฟ้าผ่า ตกหลุมไฟ</li><li>4d10 อุโมงค์ถล่ม ตกบ่อกรด</li><li>10d10 กำแพงบีบ ลุยลาวา</li><li>18d10 จมลาวา</li></ul>' },
+  { name: 'พังสิ่งของ (Breaking Objects)', words: 'ประตู กำแพง ทำลาย ac hp', html: tbl(['วัสดุ', 'AC'], [['ผ้า กระดาษ เชือก', 11], ['แก้ว คริสตัล น้ำแข็ง', 13], ['ไม้', 15], ['หิน', 17], ['เหล็ก', 19], ['Mithral', 21], ['Adamantite', 23]]) + tbl(['ขนาด', 'HP เปราะ', 'HP ทนทาน'], [['Tiny (ขวด แม่กุญแจ)', '2 (1d4)', '5 (2d4)'], ['Small (หีบ)', '3 (1d6)', '10 (3d6)'], ['Medium (ถัง)', '4 (1d8)', '18 (4d8)'], ['Large (เกวียน)', '5 (1d10)', '27 (5d10)']]) + '<p>สิ่งของไม่โดน Poison กับ Psychic และ Save ไม่ผ่านเสมอ</p>' },
+  { name: 'เดินทาง (Travel Pace)', words: 'ไมล์ ความเร็ว เดินเท้า', html: tbl(['จังหวะ', 'ต่อวัน', 'ต่อชั่วโมง', 'ผล'], [['เร็ว', '30 ไมล์', '4 ไมล์', 'Perception, Survival, Stealth: Disadvantage'], ['ปกติ', '24 ไมล์', '3 ไมล์', 'Stealth: Disadvantage'], ['ช้า', '18 ไมล์', '2 ไมล์', 'Perception, Survival: Advantage']]) },
+  { name: 'งบ XP ต่อ Character', words: 'encounter ความยาก', html: tbl(['Level', 'Low', 'Moderate', 'High'], BUDGET.slice(1).map((b, i) => [i + 1, ...b.map(n)])) },
+  { name: 'XP ตาม CR', words: 'มอน', html: tbl(['CR', 'XP', 'CR', 'XP'], (l => l.slice(0, Math.ceil(l.length / 2)).map((x, i) => [...x, ...(l[i + Math.ceil(l.length / 2)] || ['', ''])]))(Object.entries(CR_XP).map(([c, x]) => [c, x]).sort((a, b) => a[1] - b[1]).map(([c, x]) => [c, n(x)]))) },
+];
 
-/* ---------- กฎแคมเปญ ---------- */
+/* ---------- กฎแคมเปญ: { name, cat, words, th: [ข้อ], html, link } แก้ใน Notion เมื่อไหร่ แก้ที่นี่ด้วย ---------- */
 export const SUMMARY_TEMPLATE = `📜 สรุปภารกิจ: [ชื่อภารกิจ] — [วันที่เล่น]
 ผล: [สำเร็จ / ล้มเหลว]
 Player และ Character: [ชื่อ Player — ชื่อ Character]
@@ -50,45 +31,27 @@ Magic Item: [ชื่อของ — Character ที่ได้ หรือ
 อื่น ๆ: [Charm, Blessing, ข้อมูลที่ได้, ศัตรูใหม่]
 Character ที่ตาย: [Retire / รอชุบชีวิต]`;
 
-export function campaign() {
-  return [
-    card('Tier ภารกิจ: เงินรางวัลและของ', `<div class="scroll">${tbl([['<b>Tier</b>', '<b>Level</b>', '<b>เงินรวม/Session</b>', '<b>Rarity สูงสุด</b>', '<b>ป้ายที่รับได้</b>'],
-      ...TIERS.map(t => [`${t.tier}<br><span class="muted">${t.title}</span>`, t.lv, `${n(t.min)}–${n(t.max)} GP`, t.rarity, t.badge])])}</div>
-      <p class="muted">เงินรวมทั้ง Party (ค่าจ้าง + ของมีค่า) หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน ไม่นับเงินจากการขายของเข้าคลังกลาง</p>`),
-    card('จำนวนของที่พกไปภารกิจได้', `<div class="scroll">${tbl([['<b>Tier</b>', '<b>Common</b>', '<b>Uncommon+</b>', '<b>Charm</b>', '<b>Blessing</b>', '<b>Boon</b>'], ...TIERS.map(t => [t.tier, t.common, t.uncommon, t.charm, t.blessing, t.boon])])}</div>
-      <p class="muted">Consumable พกได้ไม่จำกัด / Legendary ใช้ได้เฉพาะ Tier 4 / ของที่ยืมจากคลังกลางและ Charm จาก Bastion นับรวมด้วย / ของที่ได้ระหว่าง Session ใช้ได้เลยและยังไม่นับจนจบ Session</p>`),
-    card('แจก Magic Item', `<ul>
-      <li>แจกได้ตามเนื้อเรื่อง แต่ Rarity ไม่เกินเพดานของ Tier</li>
-      <li>ของระดับเพดาน (เช่น Rare ใน Tier 2) ไม่เกิน 1 ชิ้นต่อ Session</li>
-      <li>Consumable แจกได้ไม่จำกัด แต่ Rarity ไม่เกินตาราง</li>
-      <li>ห้ามแจก: Artifact, Item ที่มีจิตใจของตัวเอง, Item เพิ่ม Ability Score ถาวร (Manual, Tome)</li>
-      <li>เลือกจาก Dungeon Master's Guide (2024), Tasha's Cauldron of Everything, Fizban's Treasury of Dragons หรือของที่เคยแจกใน Mission</li>
-      <li>ของที่ไม่มีใครเอา ขายให้สมาคมครึ่งราคา แล้ว DM ลงรายการคลังกลางใน forum ของ DM</li></ul>
-      <a href="${NOTION('429924cae7f881f08f62f6b9a82248d9')}" target="_blank" rel="noopener">เปิด D02 ใน Notion ↗</a>`),
-    card('สรุปหลังจบ Session', `<ul><li>ทุกคนได้ 10 DT และเลือกขึ้น 1 Level หรือไม่ขึ้นก็ได้</li><li>โพสต์สรุปใน thread ของภารกิจ</li><li>DM ได้ 5 DM Point ต่อ Session (Mission หรือ Request) หรือเลือกรับรางวัลแบบ Player ให้ Character ของตัวเองแทน เดือนละไม่เกิน 5 ครั้ง จดใน DM log ของตัวเอง (D04)</li><li>Interlude ไม่มีรางวัล และ DM ไม่ได้ DM Point</li></ul>
-      <div class="cmd"><button data-copy="tpl">ก๊อป</button><pre id="tpl">${esc(SUMMARY_TEMPLATE)}</pre></div>`),
-    card('กฎที่ปรับในแคมเปญ (R08)', `<ul>
-      <li><b>Spell ที่ต้องใช้เวลาเป็นวัน:</b> ใช้ 1 DT ต่อวันที่ Spell ระบุ</li>
-      <li><b>Spell ที่ผู้ร่ายต้องทอย Save เอง</b> (เช่น Contact Other Plane): ร่ายได้เฉพาะใน Session ต่อหน้า DM</li>
-      <li><b>Clone*:</b> ร่ายซ้ำใส่ภาชนะที่ร่างโคลนยังไม่ถูกใช้ไม่ได้ / ร่างโคลนโตเต็มที่ใช้ 120 DT</li>
-      <li><b>Find Familiar*:</b> เลือกร่างได้เฉพาะที่ Spell หรือ Feature ให้ หรือที่ได้เป็นรางวัลและจดไว้</li>
-      <li><b>Simulacrum*:</b> ร่างจำลองร่าย Simulacrum หรือใช้ Spell อื่นให้ได้ผลเดียวกันไม่ได้</li>
-      <li><b>Teleportation Circle*:</b> วงเวทถาวรตั้งได้ 3 แบบ (ของที่ตัวเองเป็นเจ้าของ, วิหารของศาสนาตัวเองที่ตั้งอยู่เป็นหลักแหล่ง, สำนักงานใหญ่ถาวรขององค์กรที่เป็นสมาชิก) ยกเว้นหอ Halcyon Spire ที่มีวงเวทของสมาคมอยู่แล้ว สร้างเพิ่มไม่ได้ / วงเวทของหอ ให้ Tier 3 ขึ้นไปรู้พิกัด</li>
-      <li><b>Wish*:</b> ร่ายใน Session ต่อหน้า DM และมีผลกับ Character ในโต๊ะเท่านั้น / ใช้ DT ร่นการพักฟื้นไม่ได้ / เสียความสามารถร่าย Wish แก้ได้ทางเดียว คือให้ผู้ใช้ Wish ย้อนเหตุการณ์ล่าสุดให้ทอยครั้งนั้นใหม่ / ขอพรนอกรายการ DM ตัดสินตามคำอธิบายของ Spell / ร่างจำลองร่าย ผลเสียตกที่ตัวจริง และถ้าทำให้ร่าย Wish ไม่ได้อีก ใช้กับร่างจำลองที่สร้างทีหลังและ Wish จาก Divine Intervention ด้วย</li>
-      <li><b>Wizardly Quill*:</b> คัดลอก Spell Lv1–4 ได้ 10 Spell หรือ Lv5–9 ได้ 5 Spell ต่อ 1 DT ค่าหมึกและวัสดุยังจ่ายตามปกติ (50 GP × Spell Level)</li>
-      <li><b>Fair and Foul*</b> (Wizard สาย Daemonologist): Toll the Dead (Arch Daemon) และ Word of Radiance (Arch Seraph) ไม่ลง Spellbook เลือกฝ่ายไหนตอนจบ Long Rest จะเตรียม Cantrip ของฝ่ายนั้นไว้ให้ตลอด ไม่นับรวมในจำนวน Cantrip / Spell Level 1 ขึ้นไปของทั้งสองฝ่ายลง Spellbook ได้ฟรี แต่เตรียมได้เฉพาะของฝ่ายที่เลือก</li>
-      <li><b>Wraps of Unarmed Power*:</b> ใช้กับ natural weapon ได้ (Homebrew)</li></ul>
-      <a href="${NOTION('42a924cae7f881c7a183d5042e846409')}" target="_blank" rel="noopener">เปิด R08 ใน Notion ↗</a>`),
-    card('หน้า DM ใน Notion', `<ul>
-      <li><a href="${NOTION('429924cae7f881c5bfebdf992b00c358')}" target="_blank" rel="noopener">D01 รันภารกิจ</a></li>
-      <li><a href="${NOTION('429924cae7f881f08f62f6b9a82248d9')}" target="_blank" rel="noopener">D02 รางวัลและของจากภารกิจ</a></li>
-      <li><a href="${NOTION('429924cae7f881a99acef210f9908815')}" target="_blank" rel="noopener">D03 ตรวจ Sheet</a></li>
-      <li><a href="${NOTION('429924cae7f8810ebc25fea52a556670')}" target="_blank" rel="noopener">D04 DM Reward</a></li>
-      <li><a href="rebuild/">ตรวจคำขอ Rebuild</a></li>
-      <li><a href="post/">ให้ Tally เปิด thread ให้ Character ที่ผ่านการตรวจ</a></li>
-      <li><a href="${NOTION('416924cae7f8801c993cf5ab55f96d26')}" target="_blank" rel="noopener">หน้าแรก Compendium</a></li></ul>`)
-  ].join('');
-}
+export const CAMP_CATS = [['reward', 'รางวัลและของ'], ['after', 'จบ Session'], ['r08', 'กฎที่ปรับ (R08)'], ['link', 'หน้าใน Notion']];
+const D02 = link('429924cae7f881f08f62f6b9a82248d9', 'เปิด D02');
+export const CAMP = [
+  { cat: 'reward', name: 'เงินรางวัลและเพดาน Rarity', words: 'tier gp ทอง ป้าย', html: tbl(['Tier', 'Level', 'เงินรวมทั้ง Party', 'Rarity สูงสุด', 'ป้าย'], TIERS.map(t => [`${t.tier}<br><small>${t.title}</small>`, t.lv, `${n(t.min)}–${n(t.max)} GP`, t.rarity, t.badge])), th: ['ยอดนี้คือหลังสมาคมหัก 10% แล้ว รวมค่าจ้างและของมีค่า', 'แบ่งเท่ากันทุกคน', 'เงินที่ได้จากขายของเข้าคลังกลาง ไม่นับในยอดนี้'] },
+  { cat: 'reward', name: 'แจก Magic Item', words: 'rarity artifact consumable', th: ['Rarity ไม่เกินเพดานของ Tier', 'ของระดับเพดาน (เช่น Rare ใน Tier 2) ไม่เกิน 1 ชิ้นต่อ Session', 'Consumable แจกกี่ชิ้นก็ได้ แต่ Rarity ไม่เกินเพดาน', '<b>ห้ามแจก:</b> Artifact, Item ที่มีจิตใจของตัวเอง และ Item ที่เพิ่ม Ability Score ถาวร (Manual, Tome)', '<b>เลือกจาก:</b> Dungeon Master\'s Guide (2024), Tasha\'s Cauldron of Everything, Fizban\'s Treasury of Dragons หรือของที่เคยแจกใน Mission', '<b>ไม่มีใครเอา:</b> ขายให้สมาคมครึ่งราคา แล้ว DM ลงรายการคลังกลางใน forum ของ DM'], link: D02 },
+  { cat: 'reward', name: 'จำนวนของที่พกไปภารกิจได้', words: 'charm blessing boon พก', html: tbl(['Tier', 'Common', 'Uncommon ขึ้นไป', 'Charm', 'Blessing', 'Boon'], TIERS.map(t => [t.tier, t.common, t.uncommon, t.charm, t.blessing, t.boon])), th: ['<b>ไม่จำกัด:</b> Consumable', '<b>นับด้วย:</b> ของที่ยืมจากคลังกลาง และ Charm จาก Bastion', '<b>ยังไม่นับ:</b> ของที่ได้ระหว่าง Session (ใช้ได้เลย เริ่มนับเมื่อจบ)', 'Legendary ใช้ได้เฉพาะ Tier 4'] },
+  { cat: 'after', name: 'Player ได้อะไร', words: 'dt level รางวัล จบ', th: ['10 DT ทุกคน ไม่ว่าภารกิจสำเร็จหรือล้มเหลว', 'เลือกขึ้น 1 Level หรือไม่ขึ้นก็ได้', 'Interlude ไม่มีรางวัล'] },
+  { cat: 'after', name: 'DM ได้อะไร', words: 'dm point รางวัล', th: ['5 DM Point ต่อ Session (Mission หรือ Request)', 'หรือรับรางวัลแบบ Player ให้ Character ของตัวเองแทน เดือนละไม่เกิน 5 ครั้ง', 'จดใน DM log ของตัวเอง', 'Interlude ไม่ได้ DM Point'], link: link('429924cae7f8810ebc25fea52a556670', 'เปิด D04') },
+  { cat: 'after', name: 'โพสต์สรุปภารกิจ', words: 'แม่แบบ template discord', wide: true, th: ['โพสต์ใน thread ของภารกิจ'], html: `<div class="cmd"><button data-copy="tpl">คัดลอก</button><pre id="tpl">${esc(SUMMARY_TEMPLATE)}</pre></div>` },
+  { cat: 'r08', name: 'Spell ที่ต้องใช้เวลาเป็นวัน', words: 'dt', th: ['ใช้ 1 DT ต่อทุกวันที่ Spell ระบุ'] },
+  { cat: 'r08', name: 'Spell ที่ผู้ร่ายต้องทอย Save เอง', words: 'contact other plane', th: ['ร่ายได้เฉพาะใน Session ต่อหน้า DM', 'เช่น Contact Other Plane'] },
+  { cat: 'r08', name: 'Clone', words: '', th: ['ร่างโคลนโตเต็มที่ใช้ 120 DT', 'ร่ายซ้ำใส่ภาชนะที่ร่างโคลนยังไม่ถูกใช้ไม่ได้'] },
+  { cat: 'r08', name: 'Find Familiar', words: '', th: ['เลือกร่างได้เฉพาะที่ Spell หรือ Feature ให้', 'หรือร่างที่ได้เป็นรางวัลและจดไว้'] },
+  { cat: 'r08', name: 'Simulacrum', words: '', th: ['ร่างจำลองร่าย Simulacrum ไม่ได้', 'ใช้ Spell อื่นให้ได้ผลเดียวกันก็ไม่ได้ เช่น Wish'] },
+  { cat: 'r08', name: 'Teleportation Circle', words: 'วงเวท พิกัด', th: ['<b>ตั้งวงเวทถาวรได้ 3 ที่:</b> ที่ที่ Character เป็นเจ้าของ, วิหารของศาสนาตัวเองที่ตั้งเป็นหลักแหล่ง หรือสำนักงานใหญ่ถาวรขององค์กรที่เป็นสมาชิก', '<b>หอ Halcyon Spire:</b> มีวงเวทของสมาคมอยู่แล้ว สร้างเพิ่มไม่ได้', '<b>พิกัดของหอ:</b> Tier 3 ขึ้นไปขอได้'] },
+  { cat: 'r08', name: 'Wish', words: '', th: ['ร่ายใน Session ต่อหน้า DM มีผลเฉพาะ Character ในโต๊ะนั้น', '<b>พักฟื้น:</b> ใช้ DT ร่นเวลาไม่ได้', '<b>ร่าย Wish ไม่ได้อีก:</b> แก้ได้ทางเดียว คือผู้ใช้ Wish ย้อนเหตุการณ์ล่าสุดให้ทอยครั้งนั้นใหม่', '<b>ขอนอกรายการ:</b> DM ตัดสินตามคำอธิบายของ Spell', '<b>ร่างจำลองร่าย:</b> ผลเสียตกที่ตัวจริง ถ้าทำให้ร่าย Wish ไม่ได้อีก นับรวมร่างจำลองที่สร้างทีหลัง และ Wish จาก Divine Intervention ด้วย'] },
+  { cat: 'r08', name: 'Wizardly Quill', words: 'order of scribes คัดลอก spellbook', th: ['ใช้ 1 DT คัดลอก Spell Level 1–4 ได้ 10 บท หรือ Level 5–9 ได้ 5 บท', 'ค่าหมึกและวัสดุยังจ่าย 50 GP × Spell Level'] },
+  { cat: 'r08', name: 'Fair and Foul', words: 'wizard daemonologist toll the dead word of radiance', th: ['ของ Wizard สาย Daemonologist', '<b>Cantrip:</b> Toll the Dead (Arch Daemon) และ Word of Radiance (Arch Seraph) ไม่ลง Spellbook', 'เลือกฝ่ายไหนตอนจบ Long Rest ได้เตรียม Cantrip ของฝ่ายนั้น ไม่นับในจำนวน Cantrip', '<b>Spell Level 1 ขึ้นไป:</b> ของทั้งสองฝ่ายลง Spellbook ฟรี แต่เตรียมได้เฉพาะฝ่ายที่เลือก'] },
+  { cat: 'r08', name: 'Wraps of Unarmed Power', words: 'natural weapon homebrew', th: ['ใช้กับ natural weapon ได้ (Homebrew)'] },
+  ...[['D01 รันภารกิจ', '429924cae7f881c5bfebdf992b00c358'], ['D02 รางวัลและของจากภารกิจ', '429924cae7f881f08f62f6b9a82248d9'], ['D03 ตรวจ Sheet', '429924cae7f881a99acef210f9908815'], ['D04 DM Reward', '429924cae7f8810ebc25fea52a556670'], ['R08 กฎที่ปรับ', '42a924cae7f881c7a183d5042e846409'], ['หน้าแรก Compendium', '416924cae7f8801c993cf5ab55f96d26']].map(([name, id]) => ({ cat: 'link', name, words: '', th: [], link: link(id, 'เปิดใน Notion') })),
+];
 
 /* ---------- สุ่มชื่อ NPC (พยางค์ที่แต่งเอง) ---------- */
 const SYL = {

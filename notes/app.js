@@ -96,7 +96,7 @@ function cover(x, plain) {
 const label = t => `<span class="lb ${PIC[t] ? 't-' + t : 'free'}">${esc(t)}</span>`;
 
 /* ---------- ข้อความ: ย่อหน้า, ## หัวข้อ, - รายการ, **ตัวหนา**, ลิงก์ ---------- */
-const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/https?:\/\/[^\s<]+?(?=[.,)]*(?:\s|<|$))/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+const inline = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/https?:\/\/[^\s<]+?(?=(?:[.,)]|&quot;|&#39;)*(?:\s|<|$))/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
 const prose = s => `<div class="prose">${s.split(/\n{2,}/).map(b => {
   const out = []; let ul = [], p = []; const end = () => { if (p.length) out.push(`<p>${p.join('<br>')}</p>`); if (ul.length) out.push(`<ul>${ul.map(x => `<li>${x}</li>`).join('')}</ul>`); p = []; ul = []; };
   for (const l of b.split('\n')) { const h = /^#{1,3}\s+(.+)/.exec(l), li = /^\s*[-•]\s+(.+)/.exec(l); if (h) { end(); out.push(`<h3>${inline(h[1])}</h3>`); } else if (li) { if (p.length) end(); ul.push(inline(li[1])); } else { if (ul.length) end(); p.push(inline(l)); } }

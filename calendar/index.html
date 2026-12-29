@@ -116,7 +116,8 @@ function render(){
       return `<div class="slot"><span class="lab">${l}</span><span class="n ${h}">${n}</span><span class="names">${n?w.map(esc).join(', '):'—'}</span>`+
       (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}"${got===key(wk)?'':' disabled'}>${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
   if(f)$('days').querySelector(`.tg[data-d="${f.d}"][data-s="${f.s}"]`)?.focus({preventScroll:true});
-  $('disc').value=discord();
+  const ok=got===key(wk),t=ok?discord():'กำลังโหลดข้อมูลของสัปดาห์นี้…';if($('disc').value!==t){$('disc').value=t;$('copied').textContent=t.length>2000?'ข้อความยาว '+t.length.toLocaleString('en-US')+' ตัวอักษร Discord รับได้ 2,000 ต่อข้อความ แบ่งวางเป็น 2 ข้อความ':''}
+  $('copy').disabled=!ok; // ยังโหลดไม่เสร็จห้ามคัดลอก ไม่อย่างนั้นได้ตารางที่บอกว่าไม่มีใครว่าง
   $('login').hidden=dm;$('dmHint').hidden=!dm;$('dmBox').hidden=!dm;$('meBox').hidden=!dm;
   const mine=dms.find(d=>d.id===me),pick=!mine||picking;
   $('meIs').hidden=$('meEdit').hidden=pick;$('mePick').hidden=!pick;$('meName').textContent=mine?.name||'';
@@ -128,7 +129,7 @@ function discord(){
   const L=['📅 **DM ว่าง สัปดาห์ '+rangeText()+'**',''];
   for(const d of days()){const dk=key(d);
     L.push('**'+DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]+'**');
-    const p=SL.map(([s,l])=>{const w=who(dk,s);return '> '+l+' ('+w.length+') '+(w.length?w.join(', '):'—')});
+    const p=SL.map(([s,l])=>{const w=who(dk,s);return '> '+l+' ('+w.length+') '+(w.length?w.map(x=>x.replace(/[\\*_~`|>]/g,'\\$&')).join(', '):'—')});
     if(p.every(x=>x.includes('(0)')))L.push('> ยังไม่มี DM ว่าง');else L.push(...p);
     L.push('')}
   L.push('-# ตัวเลขในวงเล็บคือจำนวน DM ที่ว่าง · ดูตารางสด: <'+location.origin+location.pathname.replace(/index\.html$/,'')+'>');

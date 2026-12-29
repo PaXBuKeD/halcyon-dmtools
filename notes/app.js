@@ -1,6 +1,6 @@
 // สมุดบันทึก DM: โพสต์พร้อม Tag และรูป เจ้าของแก้เอง DM คนอื่นเพิ่มต่อท้ายได้ / ข้อมูลทั้งหมดมาจาก Worker ของ halcyon-desk (worker/codex.js) หลังตรวจ role แล้ว
 // ห้ามใส่เนื้อหาของโพสต์ลงใน repo นี้ เพราะ repo เปิดสาธารณะ
-import { call, gate, login, esc, API } from '../js/shell.js?v=7';
+import { call, gate, relogin, esc, API } from '../js/shell.js?v=8';
 import { ICON } from '../js/icons.js?v=5';
 
 const ATLAS = new URL('../../Halcyon-Chronicle-Atlas/', location.href).href, NOTION = 'https://www.notion.so/';
@@ -120,6 +120,7 @@ function list() {
 const shots = (l, name) => (l.length ? `<div class="shots">${l.map((v, i) => `<button data-zoom="${esc(v)}" aria-label="ดูรูปที่ ${i + 1} ของ ${esc(name)} ขนาดเต็ม">${img(v, i === 0, '')}</button>`).join('')}</div>` : '');
 const row = x => `<a href="${linkOf(x.ref)}">${cover(x, true)}<span><b>${esc(x.title)}</b><small>${esc(x.tags.join(', '))}${x.sub ? ' · ' + esc(x.sub) : ''}</small></span></a>`;
 const addBox = a => `<article class="add" id="a-${a.id}"><p class="by"><span><b>${esc(a.who)}</b> เพิ่มเมื่อ ${when(a.at)}${a.edited > a.at ? ` แก้ ${when(a.edited)}` : ''}</span>${a.mine ? `<span><button class="lnk" data-do="edit-add" data-id="${a.id}">แก้</button> <button class="lnk bad" data-do="drop-add" data-id="${a.id}">ลบ</button></span>` : ''}</p>${a.body ? prose(a.body) : ''}${shots(a.imgs, 'ส่วนที่ ' + a.who + ' เพิ่ม')}</article>`;
+const editAdd = (a, x) => addForm($('a-' + a.id), { key: 'nb-edit-' + a.id, was: a, done: () => page(x) });
 let here = null;
 function page(x) {
   here = x; document.title = `${x.title} · สมุดบันทึก DM`;
@@ -136,7 +137,7 @@ function page(x) {
     <h2>เชื่อมกับ</h2>${rel.length ? `<div class="rel">${rel.slice(0, RMAX).map(row).join('')}</div>${rel.length > RMAX ? '<button data-do="all-rel">ดูทั้งหมด ' + rel.length + ' เรื่อง</button>' : ''}` : '<p class="muted">ยังไม่ได้เชื่อมกับเรื่องอื่น</p>'}
     ${x.world ? '<div class="act-row"><button data-do="new-here">เขียนโพสต์ที่เชื่อมกับเรื่องนี้</button></div>' : ''}</aside></div>`;
   app.querySelector('[data-do="all-rel"]')?.addEventListener('click', e => { const b = e.target.previousElementSibling; b.innerHTML = rel.map(row).join(''); e.target.remove(); wake(b); });
-  addForm($('addf'), { key: 'nb-add-' + x.ref, ref: x.ref }); wake(app);
+  addForm($('addf'), { key: 'nb-add-' + x.ref, ref: x.ref }); for (const a of x.adds) if (a.mine && store.get('nb-edit-' + a.id)) editAdd(a, x); wake(app); // แก้ค้างไว้: เปิดฟอร์มให้ต่อ
   if (x.tag === 'Location') call('/atlas/dm?key=' + (x.pin || x.id)).then(n => { if (here === x && n.note && $('note')) $('note').innerHTML = `<h2>โน้ตเดิมจาก Atlas</h2><p class="secret">${esc(n.note)}</p>`; }).catch(() => {});
 }
 const slug = n => n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); // ต้องตรงกับ slug ใน js/app.js ของ Atlas
@@ -155,7 +156,7 @@ function pics(box, v, changed, busy) {
   const err = t => { box.querySelector('.err').textContent = t || ''; };
   const take = async files => {
     err(); files = [...files].filter(f => f.type.startsWith('image/')); if (!files.length) return; busy(1);
-    for (const f of files) { if (v.imgs.length >= 6) { err(MSG.many_img); break; } err('กำลังอัปโหลด ' + f.name + '…'); try { const s = await shrink(f), r = await call('/codex/image', s); got.set('image/' + r.img.slice(2), Promise.resolve(s.big)); got.set('image/' + r.img.slice(2) + '?small', Promise.resolve(s.small)); if (v.imgs.length < 6) v.imgs.push(r.img); err(); draw(); } catch (e) { err(e.code === 'network' ? e.message : say(e)); break; } }
+    for (const f of files) { if (v.imgs.length >= 6) { err(MSG.many_img); break; } err('กำลังอัปโหลด ' + f.name + '…'); try { const s = await shrink(f), r = await call('/codex/image', s); got.set('image/' + r.img.slice(2), Promise.resolve(s.big)); got.set('image/' + r.img.slice(2) + '?small', Promise.resolve(s.small)); if (v.imgs.length < 6) v.imgs.push(r.img); err(); draw(); } catch (e) { fail(box.querySelector('.err'), e); break; } }
     busy(-1);
   };
   const link = () => { const i = box.querySelector('[type=url]'), t = i.value.trim(); err(); if (!t) return; let u; try { u = new URL(t); } catch { return err(MSG.bad_img); } if (u.protocol !== 'https:') return err(MSG.bad_img); if (/(^|\.)discordapp\.(com|net)$/.test(u.hostname)) return err(MSG.img_discord); if (v.imgs.length >= 6) return err(MSG.many_img); if (!v.imgs.includes(u.href)) v.imgs.push(u.href); i.value = ''; draw(); };
@@ -180,7 +181,7 @@ function addForm(box, { key, ref, was, done }) {
     try { const { add } = await call('/codex/add', { ...(was ? { id: was.id, seen: was.edited } : { ref }), ...v }); store.set(key, null); adds = [...adds.filter(a => a.id !== add.id), add].sort((a, c) => a.at - c.at); index(); if (here?.ref === add.ref) page(all.get(add.ref)); toast(was ? 'บันทึกแล้ว' : 'เพิ่มแล้ว'); } catch (x) { b.disabled = false; fail(err, x); }
   };
 }
-const fail = (el, e) => { el.textContent = e.code === 'network' ? e.message : say(e); if (e.code === 'login') { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'เข้าสู่ระบบ'; b.onclick = login; el.append(' ', b); } };
+const fail = (el, e) => { if (e.code === 'login') relogin(el, MSG.login); else el.textContent = e.code === 'network' ? e.message : say(e); };
 
 /* ---------- ฟอร์มโพสต์ ---------- */
 let from = null; // เรื่องที่กด "เขียนโพสต์ที่เชื่อมกับเรื่องนี้"
@@ -222,12 +223,13 @@ function form(was) {
 
 /* ---------- ลบ เลิกลบ ข้อความแจ้ง ---------- */
 let timer; function toast(t, undo) { const b = $('toast'); b.textContent = t; if (undo) { const u = document.createElement('button'); u.textContent = 'เลิกลบ'; u.onclick = () => { b.textContent = ''; undo(); }; b.append(u); } clearTimeout(timer); timer = setTimeout(() => { b.textContent = ''; }, undo ? 12000 : 3000); }
+const oops = e => { if (e.code !== 'login') return toast(say(e)); clearTimeout(timer); relogin($('toast'), 'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบแล้วกดอีกครั้ง'); };
 async function drop(kind, id) {
   const send = undo => call('/codex/drop', { kind, id, undo }), at = here?.ref;
-  try { await send(false); } catch (e) { return toast(say(e)); }
+  try { await send(false); } catch (e) { return oops(e); }
   const list0 = kind === 'post' ? posts : adds, x = list0.find(y => y.id === id), put = on => { if (kind === 'post') posts = on ? [x, ...posts] : posts.filter(y => y.id !== id); else adds = on ? [...adds, x].sort((a, b) => a.at - b.at) : adds.filter(y => y.id !== id); index(); };
   put(false); if (kind === 'post') location.hash = ''; else page(all.get(at));
-  toast(kind === 'post' ? 'ลบโพสต์แล้ว' : 'ลบแล้ว', async () => { try { await send(true); put(true); route(); } catch (e) { toast(say(e)); } });
+  toast(kind === 'post' ? 'ลบโพสต์แล้ว' : 'ลบแล้ว', async () => { try { await send(true); put(true); route(); } catch (e) { oops(e); } });
 }
 function zoom(v) { let d = $('zoom'); if (!d) { d = document.createElement('dialog'); d.id = 'zoom'; d.onclick = () => d.close(); document.body.append(d); } d.innerHTML = '<img alt="">'; pic(v).then(u => { d.firstChild.src = u; }).catch(() => d.close()); d.showModal(); }
 
@@ -250,7 +252,7 @@ document.addEventListener('click', e => {
   if (d.zoom) zoom(d.zoom);
   if (d.do === 'more') { F.n += 48; list(); } if (d.do === 'new') location.hash = 'new'; if (d.do === 'new-here') { from = here.ref; location.hash = 'new'; }
   if (d.do === 'edit') location.hash = `p-${here.id}-edit`; if (d.do === 'drop') drop('post', here.id); if (d.do === 'drop-add') drop('add', d.id);
-  if (d.do === 'edit-add') { const a = adds.find(y => y.id === d.id), x = here; addForm($('a-' + d.id), { key: 'nb-edit-' + d.id, was: a, done: () => page(x) }); }
+  if (d.do === 'edit-add') editAdd(adds.find(y => y.id === d.id), here);
 });
 
 if (await gate(app, 'สมุดบันทึก DM')) {

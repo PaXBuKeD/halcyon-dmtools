@@ -21,6 +21,11 @@ export function login() {
   const n = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
   set(sessionStorage, 'dm_n', n); set(sessionStorage, 'dm_back', location.href); location.href = `${API}/auth/login?n=${n}&to=dm`;
 }
+/** ของที่กรอกค้างไว้ตอนล็อกอินหมดอายุ (DM ล็อกอินใหม่ทุกวัน) เก็บในแท็บนี้ กลับมาจาก Discord แล้วหยิบคืนครั้งเดียว */
+export const stash = (k, v) => set(sessionStorage, 'dm_keep_' + k, JSON.stringify(v));
+export function unstash(k) { const v = get(sessionStorage, 'dm_keep_' + k); set(sessionStorage, 'dm_keep_' + k, null); try { return JSON.parse(v); } catch { return null; } }
+/** ข้อความล็อกอินหมดอายุพร้อมปุ่ม ใส่แทนข้อความใน el */
+export function relogin(el, t = 'หมดเวลาเข้าสู่ระบบ ที่กรอกไว้ยังอยู่ เข้าสู่ระบบแล้วทำต่อได้') { const b = document.createElement('button'); b.type = 'button'; b.dataset.site = 'login'; b.textContent = 'เข้าสู่ระบบด้วย Discord'; el.replaceChildren(t + ' ', b); }
 const logout = () => { set(localStorage, 'hd_token', null); location.reload(); };
 let note = '';
 /** Discord พากลับมาหน้าแรกพร้อม #token=…&n=… แล้วส่งต่อไปหน้าที่กดล็อกอิน */

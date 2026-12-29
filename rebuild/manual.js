@@ -1,5 +1,5 @@
 // บันทึก Rebuild ที่ DM ตรวจใน Ticket แล้ว: นับสิทธิ์เดือนนี้ แก้การ์ดกับทะเบียน และให้ Tally โพสต์ ไม่เขียน Sheet (manualRebuild ใน worker/worker.js ของ halcyon-desk)
-import { esc } from '../js/shell.js?v=7';
+import { esc, stash, unstash, relogin } from '../js/shell.js?v=8';
 const D03 = 'https://app.notion.com/p/429924cae7f881a99acef210f9908815', sum = t => (String(t).match(/\d+/g) || []).reduce((n, x) => n + +x, 0);
 const day = t => new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
 export async function manual(app, load, still, me, desk) {
@@ -22,6 +22,7 @@ export async function manual(app, load, still, me, desk) {
     $('mp').innerHTML = postBox.look(rebuildText({ name: info.name, rows: val('mf') === val('mt') ? [] : [['Class', val('mf'), val('mt')]], note: val('mo'), dm: me.name }, plain));
   };
   const reset = () => { turn++; info = null; $('mn').hidden = true; say(''); };
+  const FORM = ['mc', 'ml', 'mf', 'mt', 'mo', 'my'], expired = el => { stash('rebuild', { ...Object.fromEntries(FORM.map(i => [i, $(i)?.value || ''])), waive: !!$('mx')?.checked, open: !$('mn').hidden }); relogin(el); };
   const read = async () => {
     reset(); if (!val('mc')) return say('เลือกตัวละครก่อน', true); const n = turn; say('กำลังอ่าน Sheet…');
     try {
@@ -30,7 +31,7 @@ export async function manual(app, load, still, me, desk) {
       info = x; $('mf').value = x.from; $('mt').value = x.to; $('mk').checked = false; $('me').textContent = '';
       $('mu').innerHTML = x.used ? `<label class="tick"><input type="checkbox" id="mx"><span>ยกเว้นกฎเดือนละ 1 ครั้ง<small>เดือนนี้ Rebuild ไปแล้วเมื่อ ${day(x.used)}</small></span></label><label>เหตุผลที่ยกเว้น<small>จดใน Notion ไม่โพสต์</small><input id="my" maxlength="1500"></label>` : '';
       say(!x.card ? 'ตัวละครนี้ไม่มีลิงก์ Google Sheet ในทะเบียน พิมพ์ Class ใหม่เอง' : x.problem ? 'อ่าน Sheet เดิมไม่ได้ พิมพ์ Class ใหม่เอง หรือให้ผู้เล่นแชร์แบบ Anyone with the link แล้วอ่านอีกครั้ง' : `อ่าน Sheet ของ ${x.name} แล้ว${x.moved ? ' บันทึกแล้วการ์ดและทะเบียนจะเปลี่ยนเป็น Sheet ใหม่นี้' : ''}`); $('mn').hidden = false; draw();
-    } catch (e) { if (!e.code) console.error(e); if (n === turn) say(e.message, true); }
+    } catch (e) { if (!e.code) console.error(e); if (n !== turn) return; if (e.code === 'login') expired($('ms')); else say(e.message, true); }
   };
   $('mc').onchange = () => { $('ml').value = ''; $('mo').value = ''; val('mc') ? read() : reset(); }; $('ml').oninput = reset; $('mv').onclick = read; $('mn').oninput = $('mn').onchange = draw;
   $('mg').onclick = async () => {
@@ -39,6 +40,8 @@ export async function manual(app, load, still, me, desk) {
     try {
       last = await call('POST', '/rebuilds', body); if (!still()) return; const show = () => { app.innerHTML = `<p class="back"><a href="#/">◀ คำขอทั้งหมด</a></p><section class="link okbox"><h2>✓ บันทึก Rebuild ของ ${esc(c.name)} แล้ว</h2>${last.card ? (last.card.ok ? `<p>✓ แก้หัวโพสต์แล้ว${last.card.saved ? ' ทะเบียนตรงกับ Sheet แล้ว' : ' <span class="wrn">แต่แก้ทะเบียนใน Notion ไม่ได้</span>'}</p>` : '') : '<p>ไม่มี Google Sheet จึงไม่ได้แก้การ์ด แก้ Class ในทะเบียนเอง</p>'}${last.card && !(last.card.ok && last.card.saved) ? `<p class="wrn">⚠ แก้หัวโพสต์ให้ครบที่ <a href="${esc(desk)}#/c/${esc(c.thread)}/card" target="_blank" rel="noopener">แก้ไขหัวโพสต์และลิงก์ Sheet</a>${body.link ? ' วางลิงก์ Sheet ใหม่ด้วย' : ''} ไม่ต้องบันทึก Rebuild ซ้ำ</p>` : ''}${postBox(last, c)}<p>บอกผู้เล่นให้พิมพ์ ${body.link ? '<code>!import</code> ตามด้วยลิงก์ Sheet ใหม่' : '<code>!update</code>'} และจด DM Point ของคุณ</p></section>`; };
       app.onclick = async e => { if (await postBox.click(e, last, app)) show(); }; show(); scrollTo(0, 0);
-    } catch (e) { if (!e.code) console.error(e); busy = false; lock(false); $('mg').textContent = 'บันทึกและให้ Tally โพสต์'; draw(); $('me').textContent = e.code === 'network' ? 'ไม่ได้รับคำตอบ อาจบันทึกไปแล้ว ดูใน thread ของตัวละครก่อนกดอีกครั้ง' : e.message; }
+    } catch (e) { if (!e.code) console.error(e); busy = false; lock(false); $('mg').textContent = 'บันทึกและให้ Tally โพสต์'; draw(); if (e.code === 'login') expired($('me')); else $('me').textContent = e.code === 'network' ? 'ไม่ได้รับคำตอบ อาจบันทึกไปแล้ว ดูใน thread ของตัวละครก่อนกดอีกครั้ง' : e.message; }
   };
+  const old = unstash('rebuild'); // กลับมาจากล็อกอินใหม่: กรอกคืนให้ ยกเว้นช่องยืนยันว่าตรวจแล้ว
+  if (old && chars.some(c => c.thread === old.mc)) { $('mc').value = old.mc; $('ml').value = old.ml; await read(); if (still() && info) { if (old.open) { $('mf').value = old.mf; $('mt').value = old.mt; } $('mo').value = old.mo; if ($('mx')) { $('mx').checked = old.waive; $('my').value = old.my; } draw(); } }
 }

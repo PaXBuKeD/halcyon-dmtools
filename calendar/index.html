@@ -84,7 +84,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
   </div>
 </main>
 <script type="module">
-import { call, ready } from '../js/shell.js?v=7';
+import { call, ready, stash, unstash, relogin } from '../js/shell.js?v=8';
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -153,6 +153,9 @@ async function load(quiet){
   try{
     const r=await call('/calendar?week='+key(wk));
     if(id!==reqId||busy)return;
+    // เปิดหน้าทิ้งไว้จนล็อกอินหมดอายุ: Worker ตอบแบบคนทั่วไป อย่าให้เลือกชื่อใหม่
+    if(dm&&me&&r.me===''&&!(await call('/me').catch(()=>({user:1}))).user){dm=false;stash('week',key(wk));apply(r);relogin($('msg'),'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบใหม่เพื่อลงวันว่างต่อ');return}
+    if(id!==reqId||busy)return;
     apply(r);
     say(dms.length?'อัปเดตล่าสุด '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'}):'ยังไม่มีรายชื่อ DM'+(dm?' เพิ่มชื่อได้ที่กล่อง “รายชื่อ DM”':''));
   }catch(e){if(id===reqId)say(ERR[e.code]||'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
@@ -169,7 +172,7 @@ function post(body,okMsg){
       if(busy===1)apply(r);
       if(okMsg)say(okMsg);
       return r;
-    }catch(e){if(['login','forbidden'].includes(e.code))dm=false;await reload();say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
+    }catch(e){if(['login','forbidden'].includes(e.code))dm=false;if(e.code==='login')stash('week',body.week);if(body.act==='add')$('newName').value=$('newName').value||body.name;await reload();if(e.code==='login')relogin($('msg'),'หมดเวลาเข้าสู่ระบบ ที่เพิ่งกดยังไม่ได้บันทึก เข้าสู่ระบบแล้วกดอีกครั้ง'),$('msg').className='err';else say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
     finally{busy--;if(!busy&&got!==key(wk))load()}
   });
   return queue;
@@ -214,6 +217,7 @@ $('dmList').addEventListener('click',e=>{const b=e.target.closest('.del');if(!b)
 $('dmList').addEventListener('focusout',()=>setTimeout(renderDms,0));
 
 ls.set('dmcal-pass',''); // ลบรหัสแบบเดิมที่เคยจำไว้ในเบราว์เซอร์
+{const w=unstash('week');if(/^\d{4}-\d\d-\d\d$/.test(w))wk=monday(new Date(w+'T00:00'))} // กลับมาจากล็อกอินใหม่ อยู่สัปดาห์เดิม
 render();
 user=await ready;dm=!!user?.dm;
 if(user&&!dm)$('loginWhy').textContent='บัญชี '+user.name+' ไม่มี role Halcyon DM ถ้าเพิ่งได้ role ให้เข้าสู่ระบบใหม่';

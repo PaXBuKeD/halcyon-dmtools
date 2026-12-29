@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=21';
-import { getJSON, SRC } from './data.js?v=21';
-import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=21';
-import { ICON } from './icons.js?v=21';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=21';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=21';
+import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=22';
+import { getJSON, SRC } from './data.js?v=22';
+import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=22';
+import { ICON } from './icons.js?v=22';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=22';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=22';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');

@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=21';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=22';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -69,6 +69,10 @@ function looseDamage(t) {
   const d = (x[2] ? x[2] + (x[3] || '') : x[1]).replace(/\s+/g, ''), w = (x[4].toLowerCase().match(/[a-z]+/g) || []).map(w => DMG_TYPES.find(y => y === w || (y.length > 5 && [y.length, y.length + 1].includes(w.length) && w.endsWith(y.slice(1))))).find(Boolean);
   return /^[-+\dd]+$/.test(d) ? `${/[+-]/.test(d) ? `(${d})` : d}${w ? `[${w}]` : ''}` : '';
 }
+/** Save ที่ไม่บอกชนิดดาเมจเพราะขึ้นกับอย่างอื่น เช่น Dragon's Breath ของ Half-Dragon */
+const untyped = t => { const d = /^(?:[^.{]{0,120}?\btakes )?\s*(?:\d+ )?\(?\{@damage ([^}]+)\}\)? damage\b/.exec(t.trim())?.[1].replace(/\s+/g, '') || ''; return /^[-+\dd]+$/.test(d) ? /[+-]/.test(d) ? `(${d})` : d : ''; };
+/** ดาเมจที่โดนแน่ ๆ ก่อนทอย Save เช่น Life Leech ของ Yagnoloth: เป็นท่าย่อยแยก */
+const before = raw => { const i = raw.search(/\{@actSave \w+\}/), t = i > 0 && !/\{@hit /.test(raw) ? raw.slice(0, i) : ''; return /(?:\btakes|;) (?:an extra )?\d+ \(\{@damage /.test(t) && damageFrom(t) ? t : ''; };
 export function parseAction(a) {
   const raw = rawText(a.entries);
   const name = clean(strip(a.name || '').replace(/\s*\(.*?\)\s*/g, ' ')) || 'Action';
@@ -89,7 +93,7 @@ export function parseAction(a) {
   if (dc && save) {
     const ab = save[1].slice(0, 3).toUpperCase();
     const failPart = raw.split(/\{@actSaveFail[^}]*\}/)[1] ?? raw;
-    const cond = [], dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0], cond, true);
+    const cond = [], fail = failPart.split(/\{@actSaveSuccess\}/)[0], dmg = damageFrom(fail, cond, true) || untyped(fail);
     const half = /half as much|half damage|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
     return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}${cond.map(c => '; ' + c).join('')}`) };
   }
@@ -101,6 +105,7 @@ export function parseAction(a) {
 /** ท่าที่มีหลายผลให้เลือก เช่น Eye Rays: แยกข้อที่มี Save หรือโจมตีเป็นท่าย่อย ข้อความที่เหลืออยู่กับท่าหลัก */
 function split(a) {
   const own = asArr(a.entries), li = own.findIndex(e => e?.type === 'list' && asArr(e.items).filter(i => i?.name && /\{@(actSave|hit) /.test(rawText(i))).length > 1);
+  const pre = li < 0 && before(rawText(a.entries)); if (pre) return [[a], [{ name: strip(a.name).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' Damage', entries: [pre] }, a, 'Damage ก่อนทอย Save', true]];
   if (li < 0) { const cut = afterHit(rawText(a.entries)); return cut && !/^multiattack/i.test(a.name) ? [[a], [{ name: strip(a.name).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' Save', entries: [cut[1].replace(/^must/, 'Target must')] }, a, 'Save หลังโดนโจมตี', true]] : [[a]]; } const is = i => i?.name && /\{@(actSave|hit) /.test(rawText(i)), items = own[li].items, keep = items.filter(i => !is(i));
   return [[{ ...a, entries: own.flatMap((e, k) => k !== li ? [e] : keep.length ? [{ ...e, items: keep }] : []) }], ...items.filter(is).map(i => [{ name: strip(i.name).replace(/^[\d–-]+\s*[:.]\s*/, '').replace(/[.:]$/, ''), entries: asArr(i.entries ?? i.entry) }, a, strip(i.name)])];
 }

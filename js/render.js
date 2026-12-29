@@ -10,6 +10,11 @@ export const CR_XP = { '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, '1': 200, '2':
 // XP Budget per Character (Dungeon Master's Guide 2024) : [Low, Moderate, High]
 export const BUDGET = [null, [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100], [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800], [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000]];
 
+/** คำค้น: ไม่สนตัวพิมพ์ใหญ่ ' (มือถือพิมพ์ ’) และตัวอักษรมีเครื่องหมาย / squash = ไม่สนช่องไฟและขีดด้วย / single = ตัด s ของพหูพจน์ */
+export const flat = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f’‘'`]/g, ''), squash = s => s.replace(/[\s-]+/g, '');
+export const single = q => q.replace(/ves$/, 'f').replace(/(ch|sh|ss|x)es$/, '$1').replace(/([^s])s$/, '$1');
+export const nameHit = (name, q) => { const n = flat(name), f = flat(q).trim(); return [f, f.length > 4 ? single(f) : f].some(x => n.includes(x) || squash(n).includes(squash(x)) || x.split(/\s+/).every(w => n.includes(w))); };
+
 export const crStr = m => { const c = m.cr; return c == null ? '—' : typeof c === 'object' ? String(c.cr) : String(c); };
 export const crNum = m => { const s = crStr(m); if (s.includes('/')) { const [a, b] = s.split('/'); return +a / parseInt(b) || 0; } return +s || 0; };
 export function xpOf(m) {

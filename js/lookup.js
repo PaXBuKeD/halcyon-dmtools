@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf } from './render.js?v=19';
-import { getJSON, SRC } from './data.js?v=19';
-import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=19';
-import { ICON } from './icons.js?v=19';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=19';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=19';
+import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=20';
+import { getJSON, SRC } from './data.js?v=20';
+import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=20';
+import { ICON } from './icons.js?v=20';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=20';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=20';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -69,11 +69,14 @@ const tile = (r, i, q) => r.cmd ? `<button class="tl cmd-t" data-cmd="${esc(r.cm
   : r.cat === 'etc' ? `<button class="tw" data-t="${i}">${hl(r.name, q)}</button>`
   : `<${r.href ? `a href="${esc(r.href)}" target="_blank" rel="noopener"` : `button data-t="${i}"`} class="tl"><span class="ic">${icon(r.tile?.[0])}</span><span class="tx"><b>${hl(r.name, q)}</b><small>${line(r, q)}</small></span></${r.href ? 'a' : 'button'}>`;
 /** คะแนนการตรง: ชื่อตรงเป๊ะ > ขึ้นต้น > ขึ้นต้นคำ > อยู่ในชื่อ > อยู่ในสรุป > อยู่ในข้อความเต็ม / 0 = ไม่ตรง */
-export function score(x, q) {
-  const n = low(x.name); if (n === q) return 9; const ks = low(x.words).split(/\s+/).filter(Boolean); if (ks.includes(q)) return 8; if (n.startsWith(q)) return 7; if (n.includes(' ' + q)) return 5; if (n.includes(q)) return 4; if (ks.some(k => k.includes(q))) return 3.5;
-  if (x.hay?.includes(q)) return 3; const ws = q.split(/\s+/); if (ws.length > 1 && ws.every(w => x.hay?.includes(w))) return 2; if (ks.some(k => k.length > 2 && q.includes(k))) return 1.5; return x.deep && q.length > 2 && x.deep.includes(q) ? 1 : 0;
+export function score(x, q0) {
+  const q = flat(q0), f = x._f ||= { n: flat(x.name), ks: flat(x.words).split(/\s+/).filter(Boolean), hay: flat(x.hay), deep: flat(x.deep) }, { n, ks } = f;
+  if (n === q) return 9; if (ks.includes(q)) return 8; if (n.startsWith(q)) return 7; if (n.includes(' ' + q)) return 5; if (n.includes(q)) return 4; if (ks.some(k => k.includes(q))) return 3.5;
+  const sn = squash(n), sq = squash(q); if (sn === sq) return 8.5; if (q.length > 3 && sn.includes(sq)) return sn.startsWith(sq) ? 3.2 : 3.1; if (f.hay.includes(q)) return 3; const ws = q.split(/\s+/); if (ws.length > 1 && ws.every(w => f.hay.includes(w))) return 2;
+  if (ks.some(k => k.length > 2 && (/[a-z]/.test(k) ? ws.includes(k) : q.includes(k)))) return 1.5; return q.length > 2 && f.deep.includes(q) ? 1 : 0; // คำอังกฤษต้องตรงทั้งคำ ไม่อย่างนั้น sword ไปเจอ word
 }
-const rank = (list, q) => list.map(x => [score(x, q), x]).filter(x => x[0]).sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map(x => x[1]);
+const rank = (list, q) => { const f = flat(q), one = f.length > 4 ? single(f) : f; // goblins = goblin
+  return list.map(x => [Math.max(score(x, f), one === f ? 0 : score(x, one) - .5), x]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map(x => x[1]); };
 
 /* ---------- หน้ากฎ (ใช้ทั้งกฎด่วนและกฎแคมเปญ): ทุกเรื่องอยู่หน้าเดียว ไอคอน + บรรทัดเดียว กดแล้วเปิดรายละเอียด ---------- */
 function library(box, { cats, load, hint, other, open }) {
@@ -92,6 +95,7 @@ function library(box, { cats, load, hint, other, open }) {
 }
 
 const credit = box => box.insertAdjacentHTML('beforeend', '<p class="muted cr">ไอคอนจาก <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0)</p>');
+const GEAR = /sword|axe|bow|dagger|mace|maul|hammer|spear|staff$|club|flail|glaive|halberd|javelin|lance|morningstar|pick|pike|rapier|scimitar|sickle|sling|trident|whip|weapon|shield|armor|mail|plate|leather/;
 const ALIAS = { grapple: 'grappled', 'prone condition': 'prone', 'total cover': 'cover' }; // ชื่อที่บางเล่มเขียนไม่ตรงกับกฎ
 /** "+1 Longsword" ใช้คำอธิบายของ +1 Weapon */
 const plus = (l, n) => { const [, b, t] = n.match(/^(\+\d) (.+)$/) || []; return b && l.find(y => low(y.name).startsWith(`${b} ${/shield/.test(t) ? 'shield' : /armor|mail|plate|leather/.test(t) ? 'armor' : 'weapon'}`)); };
@@ -136,7 +140,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, defs, ls,
       const get = { spell: spells, item: items, monster: async () => mons(), rule: async () => [...campList.filter(c => !c.href), ...(await rules()).filter(r => !r.cmd)] }, ks = kind === 'all' ? Object.keys(get) : [kind];
       let bad = false; const lists = await Promise.all(ks.map(k => get[k]().catch(() => { bad = true; return []; }))); if (t !== turn) return;
       let l = lists.flat(); if (kind === 'spell' && lv !== '') l = l.filter(x => x.level === +lv); if (kind === 'item' && ra) l = l.filter(x => x.rarity === ra);
-      res = s ? rank(l, s) : [...l].sort((a, b) => a.name.localeCompare(b.name)); const N = res.length, top = 200;
+      res = s ? rank(l, s) : [...l].sort((a, b) => a.name.localeCompare(b.name)); const pn = s.match(/^(?:(\+[1-3])\s*(.+)|(.+?)\s*(\+[1-3]))$/), px = pn && GEAR.test(pn[2] || pn[3]) && plus(l.filter(x => x.kind === 'item'), `${pn[1] || pn[4]} ${pn[2] || pn[3]}`); if (px) res = [px, ...res.filter(x => x !== px)]; const N = res.length, top = 200;
       $('.lk-n').textContent = `${N.toLocaleString('en-US')} รายการ${N > top ? ` แสดง ${top} รายการแรก` : ''}${bad ? ' · โหลดบางส่วนไม่สำเร็จ' : ''}`;
       $('.lk-list').innerHTML = res.slice(0, top).map((x, i) => `<button data-i="${i}" ${x.key === cur ? 'aria-current="true"' : ''}><b>${esc(x.name)}</b><small>${esc([kind === 'all' && (KN[x.kind] || (x.key.startsWith('camp:') ? KN.camp : KN.rule)), x.kind ? x.sub : x.note || CATN[x.cat]].filter(Boolean).join(' · '))}</small></button>`).join('') || `<p>ไม่พบ "${esc(q.value.trim())}"${kind !== 'all' ? ` ใน${KN[kind]}` : ''}</p>${kind !== 'all' && s ? '<button class="btn" data-kind="all">ค้นทุกประเภท</button>' : ''}`;
       if (s && !N) { cur = null; pane(null); }

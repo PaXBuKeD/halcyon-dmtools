@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=16';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=17';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -154,9 +154,11 @@ export function buildCommands(m, opt = {}) {
 
   const ci = condImm(m);
   const acts = actionsOf(m);
-  const noteParts = [`CR ${crStr(m)}`, speedText(m), ci && `CI: ${ci}`, skillNote.length && `Skill: ${skillNote.join(', ')}`,
-    ...notes, acts.find(a => a.kind === 'multi') && 'Multiattack'].filter(Boolean);
-  args.push(`-note ${q(noteParts.join(' · ').slice(0, 300))}`);
+  const noteParts = [`CR ${crStr(m)}`, speedText(m), ci && `CI: ${ci}`,
+    ...notes, acts.find(a => a.kind === 'multi') && 'Multiattack', skillNote.length && `Skill: ${skillNote.join(', ')}`].filter(Boolean);
+  // ยาวเกินให้ตัดเป็นรายการ Skill อยู่ท้ายเพราะสำคัญน้อยกว่า Resistance
+  let note = noteParts.join(' · '); if (note.length > 400) note = note.slice(0, 399).replace(/\s*[,·][^,·]*$/, '') + '…';
+  args.push(`-note ${q(note)}`);
 
   const initArg = `${init.adv ? ' adv' : ''}${init.dis ? ' dis' : ''}`;
   const lines = [];

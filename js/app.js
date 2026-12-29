@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=16';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=16';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=16';
-import { npcNames, TIERS } from './screen.js?v=16';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=16';
-import { regionPool, generate, swap } from './random.js?v=16';
-import { runPage, rosterOf, rowNames } from './run.js?v=16';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=17';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=17';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=17';
+import { npcNames, TIERS } from './screen.js?v=17';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=17';
+import { regionPool, generate, swap } from './random.js?v=17';
+import { runPage, rosterOf, rowNames } from './run.js?v=17';
 import { ready, call } from './shell.js?v=9';
-import { lookupPages, items as loadItems } from './lookup.js?v=16';
-import { rich, inline, castHtml } from './rich.js?v=16';
+import { lookupPages, items as loadItems } from './lookup.js?v=17';
+import { rich, inline, castHtml } from './rich.js?v=17';
 
 {
 const $ = s => document.querySelector(s);
@@ -165,7 +165,7 @@ function sbHtml(m, cmds) {
   const ent = a => rich({ name: strip(a.name || ''), entries: a.entries }), cast = as => [].concat(m.spellcasting || []).filter(sc => (sc.displayAs || 'trait') === as).map(castHtml).join('');
   const sec = (title, k, as, head) => { const c = as ? cast(as) : ''; return m[k]?.length || c ? `<h3>${title}</h3><div class="prose">${head ? rich(head) : ''}${(m[k] || []).map(ent).join('')}${c}</div>` : ''; };
   const sv = Object.entries(m.save || {}).map(([k2, v]) => k2 === 'special' ? strip(v) : `${k2.toUpperCase()} ${v}`).join(', ');
-  const sk = Object.entries(m.skill || {}).flatMap(([k2, v]) => k2 !== 'other' ? [`${k2} ${v}`] : v.map(o => 'เลือกหนึ่ง: ' + Object.entries(o.oneOf || {}).map(x => x.join(' ')).join(' / '))).join(', ');
+  const sk = Object.entries(m.skill || {}).flatMap(([k2, v]) => k2 !== 'other' ? [k2 === 'special' ? strip(String(v)) : `${k2.split('|')[0]} ${v}`] : v.map(o => 'เลือกหนึ่ง: ' + Object.entries(o.oneOf || {}).map(x => x.join(' ')).join(' / '))).join(', ');
   const gear = (m.gear || m.attachedItems || []).map(g => (g.quantity > 1 ? `${g.quantity} × ` : '') + inline(`{@item ${g.item || g}}`).replace(/>([a-z])/, (_, c) => '>' + c.toUpperCase())).join(', ');
   const la = m.legendary?.length || cast('legendary') ? m.legendaryActions || 3 : 0, lair = m.legendaryActionsLair;
   return `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))}${alignText(m) ? ', ' + esc(alignText(m)) : ''} · ${esc(srcName[m._from] || m.source)}</div>

@@ -1,5 +1,5 @@
 // แปลงข้อความในหนังสือเป็น HTML ที่อ่านง่าย: แยกย่อหน้า หัวข้อ รายการ ตาราง และทำชื่อ Condition, Spell, กฎ ให้กดดูได้ (data-ref)
-import { esc, tag, strip } from './render.js?v=16';
+import { esc, tag, strip } from './render.js?v=17';
 
 const REF = { condition: 'rule', status: 'rule', disease: 'rule', action: 'rule', variantrule: 'rule', hazard: 'rule', spell: 'spell', item: 'item' };
 const DICE = new Set(['damage', 'dice', 'd20', 'hit', 'dc', 'scaledice', 'scaledamage', 'recharge', 'chance', 'autodice']);
@@ -49,7 +49,7 @@ export function spellHtml(s) {
     + `<div class="prose">${rich(s.entries)}${rich(s.entriesHigherLevel)}</div>`;
 }
 const ITYPE = { P: 'Potion', SC: 'Scroll', RG: 'Ring', RD: 'Rod', WD: 'Wand', ST: 'Staff', M: 'Weapon', R: 'Weapon', A: 'Ammunition', LA: 'Light Armor', MA: 'Medium Armor', HA: 'Heavy Armor', S: 'Shield', SCF: 'Spellcasting Focus', INS: 'Instrument' };
-const need = i => { const r = [].concat(i.requires || []); return !r.length ? '' : r.every(x => x.armor || /^(LA|MA|HA)/.test(x.type || '') || / Armor$|Mail$/.test(x.name || '')) ? 'Armor' : r.every(x => /^S(\||$)/.test(x.type || '') || x.name === 'Shield') ? 'Shield' : r.some(x => x.weapon || x.weaponCategory || /^[MR](\||$)/.test(x.type || '') || x.sword || x.axe || x.bow || x.name) ? 'Weapon' : ''; };
+const need = i => { const r = [].concat(i.requires || []); return !r.length ? '' : r.every(x => x.armor || /^(LA|MA|HA)/.test(x.type || '') || /Armor|Mail|Shirt|Breastplate|Leather|Hide|Plate/.test(x.name || '')) ? 'Armor' : r.every(x => /^S(\||$)/.test(x.type || '') || x.name === 'Shield') ? 'Shield' : r.every(x => /^AF?(\||$)/.test(x.type || '') || x.arrow || x.bolt) ? 'Ammunition' : r.some(x => x.weapon || x.net || x.crossbow || x.polearm || x.spear || x.dmgType || x.weaponCategory || /^[MR](\||$)/.test(x.type || '') || x.sword || x.axe || x.bow || x.name) ? 'Weapon' : ''; };
 export const itemType = i => i.staff ? 'Staff' : ITYPE[String(i.type || '').split('|')[0]] || need(i) || (i.staff ? 'Staff' : i.weapon || i.weaponCategory ? 'Weapon' : i.armor ? 'Armor' : i.wondrous ? 'Wondrous Item' : '');
 /** Spellcasting ของมอน: ข้อความนำ แล้วตามด้วย Spell แยกตามจำนวนครั้งเหมือนใน Stat Block */
 export function castHtml(sc) {
@@ -67,12 +67,13 @@ export function castHtml(sc) {
 const GTYPE = { G: 'อุปกรณ์', AT: "Artisan's Tools", T: 'Tool', GS: 'Gaming Set', '$G': 'อัญมณี', '$A': 'งานศิลปะ', FD: 'อาหารและเครื่องดื่ม', MNT: 'สัตว์พาหนะ', AF: 'Ammunition' }, PROP = { '2H': 'Two-Handed', A: 'Ammunition', AF: 'Ammunition', F: 'Finesse', H: 'Heavy', L: 'Light', LD: 'Loading', R: 'Reach', RLD: 'Reload', S: 'Special', T: 'Thrown', V: 'Versatile', BF: 'Burst Fire' }, DT = { B: 'Bludgeoning', P: 'Piercing', S: 'Slashing', R: 'Radiant', N: 'Necrotic', F: 'Fire', O: 'Force', L: 'Lightning' };
 export const gearType = i => itemType(i) || GTYPE[String(i.type || '').split('|')[0]] || 'อุปกรณ์';
 const coin = v => !v ? '' : v % 100 === 0 ? `${(v / 100).toLocaleString('en-US')} GP` : v % 10 === 0 ? `${v / 10} SP` : `${v} CP`;
+const wargear = i => [['Damage', i.dmg1 && `${i.dmg1} ${DT[i.dmgType] || ''}${i.dmg2 ? ` (Versatile ${i.dmg2})` : ''}`], ['AC', i.ac && (/^S(\||$)/.test(i.type || '') ? `+${i.ac}` : /^LA/.test(i.type || '') ? `${i.ac} + Dex` : /^MA/.test(i.type || '') ? `${i.ac} + Dex (ไม่เกิน ${i.dexterityMax ?? 2})` : i.ac)], ['ระยะ', i.range && `${i.range} ฟุต`], ['Property', (i.property || []).map(p => PROP[String(p.uid || p).split('|')[0]]).filter(Boolean).join(', ')], ['Mastery', (i.mastery || []).map(p => esc(String(p.uid || p).split('|')[0])).join(', ')]];
 export function gearHtml(i) {
-  return facts([['Damage', i.dmg1 && `${i.dmg1} ${DT[i.dmgType] || ''}${i.dmg2 ? ` (Versatile ${i.dmg2})` : ''}`], ['AC', i.ac && (/^S(\||$)/.test(i.type || '') ? `+${i.ac}` : i.ac)], ['ระยะ', i.range && `${i.range} ฟุต`], ['Property', (i.property || []).map(p => PROP[String(p.uid || p).split('|')[0]]).filter(Boolean).join(', ')], ['Mastery', (i.mastery || []).map(p => esc(String(p.uid || p).split('|')[0])).join(', ')], ['ราคา', coin(i.value)], ['น้ำหนัก', i.weight && `${i.weight} ปอนด์`]])
+  return facts([...wargear(i), ['ราคา', coin(i.value)], ['น้ำหนัก', i.weight && `${i.weight} ปอนด์`]])
     + (i.entries ? `<div class="prose">${rich(i.entries)}</div>` : '');
 }
 export const rarityText = i => String(i.rarity || '').replace(/\b\w/g, c => c.toUpperCase());
 export function itemHtml(i) {
-  const at = i.reqAttune; return facts([['ประเภท', itemType(i)], ['Rarity', rarityText(i)], ['Attunement', at ? at === true ? 'ต้องใช้' : inline(cap(String(at))) : 'ไม่ต้อง'], ['โบนัส', [i.bonusWeapon && `อาวุธ ${i.bonusWeapon}`, i.bonusAc && `AC ${i.bonusAc}`, i.bonusSpellAttack && `Spell Attack ${i.bonusSpellAttack}`, i.bonusSpellSaveDc && `Spell DC ${i.bonusSpellSaveDc}`].filter(Boolean).join(', ')]])
+  const at = i.reqAttune; return facts([['ประเภท', itemType(i)], ['Rarity', rarityText(i)], ['Attunement', at ? at === true ? 'ต้องใช้' : inline(cap(String(at))) : 'ไม่ต้อง'], ['โบนัส', [i.bonusWeapon && `อาวุธ ${i.bonusWeapon}`, i.bonusAc && `AC ${i.bonusAc}`, i.bonusSpellAttack && `Spell Attack ${i.bonusSpellAttack}`, i.bonusSpellSaveDc && `Spell DC ${i.bonusSpellSaveDc}`].filter(Boolean).join(', ')], ...wargear(i)])
     + `<div class="prose">${rich(i.entries) || (i.items ? `<p>มีหลายแบบ กดดูแต่ละแบบได้</p>${rich([{ type: 'list', items: i.items.map(x => `{@item ${x}}`) }])}` : '<p class="muted">ไม่มีคำอธิบายเพิ่ม</p>')}</div>`;
 }

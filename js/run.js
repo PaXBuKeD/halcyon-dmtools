@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=16';
-import { rich, inline } from './rich.js?v=16';
-import { actionsOf, clean } from './avrae.js?v=16';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=17';
+import { rich, inline } from './rich.js?v=17';
+import { actionsOf, clean } from './avrae.js?v=17';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -86,7 +86,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
     const acts = actionsOf(m), sp = spellsOf(m), tg = targets(), G = [['', 'Action'], ['BA', 'Bonus Action'], ['R', 'Reaction'], ['LA', 'Legendary Action'], ['MA', 'Mythic Action']];
     const lr = (m.trait || []).filter(t => perDay(t.name)), multi = acts.find(a => a.kind === 'multi'), nm = q(c.name);
     const bonus = (ab) => { const v = m.save?.[ab]; return v != null ? strip(String(v)) : sgn(mod(m[ab])); };
-    const sk = Object.entries(m.skill || {}).filter(([k]) => k !== 'other');
+    const sk = Object.entries(m.skill || {}).filter(([k]) => k !== 'other' && k !== 'special' && !k.includes('|'));
     const defs = [m.vulnerable && ['Vulnerable', listJoin(m.vulnerable, 'vulnerable')], m.resist && ['Resist', listJoin(m.resist, 'resist')], m.immune && ['Immune', listJoin(m.immune, 'immune')], condImm(m) && ['ไม่ติด', condImm(m)]].filter(Boolean);
     return `<div class="card stack mon"><div class="mon-h"><div><h2>${esc(c.name)}</h2><p class="muted">${esc([c.name.replace(/\d+$/, '') !== m.name && m.name, `${sizeOf(m)} ${typeOf(m)}`, `CR ${crStr(m)}`, srcOf(m)].filter(Boolean).join(' · '))}</p></div>
       <div class="row"><button class="pri" data-do="turn">เริ่มตาตัวนี้</button><button data-do="dead">${c.dead ? 'กลับมาสู้' : 'ล้มแล้ว'}</button></div></div>

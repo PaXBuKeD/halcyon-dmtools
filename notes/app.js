@@ -76,19 +76,21 @@ function fresh(v) {
 async function file(path) { const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('hd_token') } }); if (!r.ok) throw new Error(path); return /^image\//.test(r.headers.get('Content-Type')) ? r.blob() : null; }
 const seen = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seen.unobserve(x.target); fillPic(x.target); } }, { rootMargin: '300px' });
 const fillPic = async i => { const { pic: v, big } = i.dataset; try { i.src = await pic(v, !big); } catch { i.remove(); } };
+/** กรอบภาพมาตรฐานเดียวทุกการ์ด 2:3 / ภาพคนแนวตั้งเห็นครบทั้งตัว, ภาพแนวนอนของคนย่อให้เห็นครบบนพื้นเบลอของภาพเดียวกัน, ภาพวิวเติมเต็มกรอบ */
+const fit = i => { const f = i.closest('.cv'); if (!f || f.dataset.fit === 'view' || !i.naturalWidth) return; const r = i.naturalWidth / i.naturalHeight; if (r > .85) { f.style.setProperty('--bg', `url("${i.src}")`); f.classList.add('whole'); } };
 const img = (v, big, alt = '') => `<img alt="${esc(alt)}" referrerpolicy="no-referrer" data-pic="${esc(v)}"${big ? ' data-big="1"' : ''}>`;
-const wake = box => box.querySelectorAll('img[data-pic]').forEach(i => { i.onerror = () => i.remove(); seen.observe(i); });
+const wake = box => box.querySelectorAll('img[data-pic]').forEach(i => { i.onerror = () => i.remove(); i.onload = () => { fit(i); i.closest('.shots button')?.classList.toggle('wide', i.naturalWidth > i.naturalHeight * 1.1); }; seen.observe(i); });
 const icon = t => `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICON[PIC[t]] || ICON['open-book']}"/></svg>`;
 const kind = x => x.tags.find(t => PIC[t]) || 'Lore';
 /** ภาพของการ์ด: รูปแรก / สถานที่ที่ไม่มีรูปใช้แผนที่ของ Atlas ตรงหมุด / อย่างอื่นใช้ไอคอนตาม Tag */
 function cover(x, plain) {
   const t = kind(x), w = x.w;
-  if (x.imgs[0]) return `<div class="cv t-${t}">${icon(t)}${img(x.imgs[0])}</div>`;
+  if (x.imgs[0]) return `<div class="cv pic t-${t}"${['Land', 'Location', 'Event'].includes(t) ? ' data-fit="view"' : ''}>${icon(t)}${img(x.imgs[0])}</div>`;
   if (!w || plain) return `<div class="cv t-${t}">${icon(t)}</div>`;
-  // หน้าต่าง 100 x 56.25 หน่วยรอบหมุด ปูด้วยภาพแผนที่ชั้น 4_ ที่ทับกันอยู่ (ภาพละ 400 x 225 หน่วย)
+  // หน้าต่าง 100 x 56.25 หน่วย(การ์ดแสดงช่วงกลาง) รอบหมุด ปูด้วยภาพแผนที่ชั้น 4_ ที่ทับกันอยู่ (ภาพละ 400 x 225 หน่วย)
   const x0 = Math.min(1500, Math.max(0, w[0] - 50)), y0 = Math.min(843.75, Math.max(0, w[1] - 28.125)), url = [], pos = [];
-  for (let c = Math.floor(x0 / 400); c <= Math.min(3, Math.floor((x0 + 99.9) / 400)); c++) for (let r = Math.floor(y0 / 225); r <= Math.min(3, Math.floor((y0 + 56.2) / 225)); r++) { url.push(`url('${ATLAS}img/world/4_${c}_${r}.webp')`); pos.push(`${(x0 - c * 400) / 3}% ${(y0 - r * 225) / 56.25 / 3 * 100}%`); }
-  return `<div class="cv map" style="background-image:${url};background-position:${pos}"><i class="pin" style="left:${w[0] - x0}%;top:${(w[1] - y0) / .5625}%"></i></div>`;
+  for (let c = Math.floor(x0 / 400); c <= Math.min(3, Math.floor((x0 + 99.9) / 400)); c++) for (let r = Math.floor(y0 / 225); r <= Math.min(3, Math.floor((y0 + 56.2) / 225)); r++) { url.push(`url('${ATLAS}img/world/4_${c}_${r}.webp')`); pos.push(`${(x0 - c * 400) / 3.006}% ${(y0 - r * 225) / 56.25 / 3.006 * 100}%`); }
+  return `<div class="cv map"><div class="mp" style="background-image:${url};background-position:${pos};--s:${-Math.min(81, Math.max(19, w[0] - x0))}%"><i class="pin" style="left:${w[0] - x0}%;top:${(w[1] - y0) / .5625}%"></i></div></div>`;
 }
 const label = t => `<span class="lb ${PIC[t] ? 't-' + t : 'free'}">${esc(t)}</span>`;
 
@@ -101,7 +103,8 @@ const prose = s => `<div class="prose">${s.split(/\n{2,}/).map(b => {
 }).join('')}</div>`;
 
 /* ---------- บอร์ด ---------- */
-const card = x => `<a class="nb" href="${linkOf(x.ref)}">${cover(x)}<div class="nb-in"><h2>${esc(x.title)}${x.th ? ` <span class="th">(${esc(x.th)})</span>` : ''}</h2><div class="tags">${x.tags.map(label).join('')}</div><p>${esc(x.body.replace(/\*\*|^\s*(#{1,3}|[-•])\s+/gm, ''))}</p><div class="nb-f"><span>${x.world ? `${x.pin ? 'จาก Atlas' : 'จาก Notion'}${x.sub ? ' · ' + esc(x.sub) : ''}` : `${esc(x.who)} · ${when(x.edited)}`}</span>${x.adds.length ? `<span>เพิ่มเติม ${x.adds.length}</span>` : ''}</div></div></a>`;
+const gist = x => x.body.replace(/\*\*|^\s*(#{1,3}|[-•])\s+/gm, '').replace(/\s+/g, ' ');
+const card = x => { const t = kind(x), more = x.tags.filter(y => y !== t); return `<a class="nb" href="${linkOf(x.ref)}">${cover(x)}<div class="nb-in"><p class="k t-${t}"><b>${esc(t)}</b>${x.sub ? esc(x.sub) : more.length ? esc(more.join(', ')) : ''}</p><h3>${esc(x.title)}</h3>${x.th ? `<p class="th">${esc(x.th)}</p>` : ''}<p class="g">${esc(gist(x))}</p>${x.world && !x.adds.length ? '' : `<p class="f">${[x.world ? '' : `${esc(x.who)} ${when(x.edited)}`, x.adds.length ? `DM เพิ่มเติม ${x.adds.length}` : ''].filter(Boolean).join(' · ')}</p>`}</div></a>`; };
 const inSrc = x => F.src === 'all' || (F.src === 'dm' ? !x.world : x.world);
 function board() {
   document.title = 'สมุดบันทึก DM · Halcyon DM';
@@ -119,10 +122,13 @@ function list() {
   const free = Object.keys(n).filter(t => !PIC[t]).sort((a, b) => n[b] - n[a] || a.localeCompare(b)), tags = [...new Set([...[...MAIN, ...WORLD].filter(t => n[t]), ...free, ...F.tags])];
   const keep = $('tags').scrollLeft; $('tags').innerHTML = tags.map(t => `<button class="tg ${PIC[t] ? 't-' + t : 'free'}" data-tag="${esc(t)}" aria-pressed="${F.tags.has(t)}">${esc(t)} <small>${n[t] || 0}</small></button>`).join(''); $('tags').scrollLeft = keep;
   const hit = x => (q.length && q.every(w => x.name.includes(w)) ? 0 : 1);
-  const l = base.filter(x => [...F.tags].every(t => x.tags.includes(t))).sort((a, b) => hit(a) - hit(b) || (F.sort === 'az' ? 0 : !!a.world - !!b.world || (b.edited || 0) - (a.edited || 0)) || a.title.localeCompare(b.title));
+  const l = base.filter(x => [...F.tags].every(t => x.tags.includes(t))).sort((a, b) => hit(a) - hit(b) || (F.sort === 'az' ? 0 : !!a.world - !!b.world || (b.edited || 0) - (a.edited || 0) || !!b.imgs.length - !!a.imgs.length) || a.title.localeCompare(b.title));
   const gone = worldOn && F.src !== 'dm' && missing.length ? `<p class="warn">ดึงข้อมูลจาก Notion มาไม่ครบ ขาด ${missing.map(esc).join(', ')} ลองโหลดหน้าใหม่ ถ้ายังไม่ขึ้น ให้เปิดหน้านั้นใน Notion แล้วเพิ่ม Connection ของ Tally</p>` : '';
   const none = !(worldOn && peopleOn) && F.src === 'world' ? 'กำลังดึงข้อมูลจาก Notion…' : F.q || F.tags.size ? 'ไม่เจอโพสต์ที่ตรงกับคำค้นหรือ Tag นี้' : 'ยังไม่มีโพสต์ กด "เขียนโพสต์ใหม่" เพื่อเริ่มจดเรื่องแรก';
-  $('list').innerHTML = gone + (l.length ? `<div class="nb-grid">${l.slice(0, F.n).map(card).join('')}</div>${l.length > F.n ? `<button class="nb-more" data-do="more">แสดงเพิ่ม (เหลือ ${l.length - F.n})</button>` : ''}` : `<p class="muted">${none}</p>`);
+  // ยังไม่ได้กรอง: แบ่งเป็นหมวด หมวดละไม่เกิน 6 ใบ กดดูทั้งหมดเพื่อกรองหมวดนั้น / ชุดที่มีแต่สถานที่ใช้กรอบแนวนอน 16:9 เห็นวิวและแผนที่กว้าง
+  const plain = !q.length && !F.tags.size && F.sort === 'new', grid = y => `<div class="nb-grid${y.every(x => ['Land', 'Location'].includes(kind(x))) ? ' wide' : ''}">${y.map(card).join('')}</div>`;
+  const secs = plain ? [['DM เขียน', '', l.filter(x => !x.world)], ...[...MAIN, ...WORLD].map(t => [t, t, l.filter(x => x.world && kind(x) === t)])].filter(([, , y]) => y.length) : [];
+  $('list').innerHTML = gone + (!l.length ? `<p class="muted">${none}</p>` : plain ? secs.map(([h, t, y]) => `<section><div class="nb-sec"><h2>${h} <small>${y.length}</small></h2>${y.length > 6 ? `<button class="lnk" ${t ? `data-tag="${t}"` : 'data-src="dm"'}>ดูทั้งหมด</button>` : ''}</div>${grid(t || F.src !== 'dm' ? y.slice(0, 6) : y)}</section>`).join('') : grid(l.slice(0, F.n)) + (l.length > F.n ? `<button class="nb-more" data-do="more">แสดงเพิ่ม (เหลือ ${l.length - F.n})</button>` : ''));
   wake($('list'));
 }
 
@@ -138,8 +144,8 @@ function page(x) {
   app.innerHTML = `<a class="back" href="#">◀ กลับไปที่บอร์ด</a><div class="pg"><article>
     <h1>${esc(x.title)}${x.th ? ` <span class="th">(${esc(x.th)})</span>` : ''}</h1><div class="tags">${x.tags.map(label).join('')}</div>
     <p class="by">${x.pin ? 'ข้อมูลจาก Atlas ผู้เล่นเห็นส่วนนี้ได้' : x.world ? `ข้อมูลจาก Notion ผู้เล่นเห็นส่วนนี้ได้ <a href="${NOTION}${x.id}" target="_blank" rel="noopener">เปิดใน Notion ↗</a>` : `เขียนโดย ${esc(x.who)} ${when(x.at)}${x.edited > x.at ? ` แก้ล่าสุด ${when(x.edited)}` : ''}`}</p>
-    ${shots(x.imgs, x.title)}${x.body ? prose(x.body) : x.world ? '' : '<p class="muted">ยังไม่มีเนื้อหา</p>'}
-    ${x.facts?.length ? `<dl class="fx">${x.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+    <div class="bd">${shots(x.imgs, x.title)}<div>${x.body ? prose(x.body) : x.world ? '' : '<p class="muted">ยังไม่มีเนื้อหา</p>'}
+    ${x.facts?.length ? `<dl class="fx">${x.facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div></div>
     ${x.mine ? '<div class="act-row"><button data-do="edit">แก้โพสต์</button><button class="lnk bad" data-do="drop">ลบโพสต์</button></div>' : ''}
     <div id="note"></div>
     <h2>DM เพิ่มเติม</h2>${x.tag === 'Location' ? '<p class="muted">ส่วนนี้และโพสต์ที่เชื่อมกับที่นี่ แสดงใน Atlas ให้ DM เห็นด้วย</p>' : ''}<div id="adds">${x.adds.map(addBox).join('')}</div><div id="addf"></div></article>
@@ -260,7 +266,7 @@ function route() {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.tag) { F.tags.has(d.tag) ? F.tags.delete(d.tag) : F.tags.add(d.tag); F.n = 48; list(); [...$('tags').children].find(x => x.dataset.tag === d.tag)?.focus({ preventScroll: true }); }
+  if (d.tag) { F.tags.has(d.tag) ? F.tags.delete(d.tag) : F.tags.add(d.tag); F.n = 48; list(); if (d.tag && b.closest(".nb-sec")) scrollTo(0, 0); [...$('tags').children].find(x => x.dataset.tag === d.tag)?.focus({ preventScroll: true }); }
   if (d.src) { F.src = d.src; F.n = 48; for (const x of $('src').children) x.setAttribute('aria-pressed', x === b); list(); }
   if (d.zoom) zoom(d.zoom);
   if (d.do === 'more') { F.n += 48; list(); } if (d.do === 'new') location.hash = 'new'; if (d.do === 'new-here') { from = here.ref; location.hash = 'new'; }

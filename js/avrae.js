@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=5';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=7';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -170,13 +170,14 @@ export function chunkMultiline(lines, limit = 1990, max = 20) {
   return out;
 }
 
-export function rollDice(formula) {
+export function rollDice(formula, min = 1) {
   const f = String(formula || '').replace(/\s+/g, '').replace(/−/g, '-');
-  let total = 0; const re = /([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g; let x; let any = false;
+  if (!/^[+-]?(\d{0,3}d\d{1,4}|\d{1,6})([+-](\d{0,3}d\d{1,4}|\d{1,6}))*$/i.test(f)) return null; // รูปแบบอื่น เช่น 4d6kh3 ยังไม่รองรับ บอกว่าผิดดีกว่าทอยมั่ว
+  let total = 0; const re = /([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/gi; let x; let any = false;
   while ((x = re.exec(f))) {
     any = true;
     if (x[3]) { const n = +(x[2] || 1); const s = x[1] === '-' ? -1 : 1; for (let i = 0; i < n; i++) total += s * (1 + Math.floor(Math.random() * +x[3])); }
     else total += (x[4] === '-' ? -1 : 1) * +x[5];
   }
-  return any ? Math.max(1, total) : null;
+  return any ? Math.max(min, total) : null;
 }

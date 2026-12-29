@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=5';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=5';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=5';
-import { npcNames, TIERS } from './screen.js?v=5';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=5';
-import { regionPool, generate } from './random.js?v=5';
-import { runPage, rosterOf } from './run.js?v=5';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=7';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=7';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=7';
+import { npcNames, TIERS } from './screen.js?v=7';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=7';
+import { regionPool, generate } from './random.js?v=7';
+import { runPage, rosterOf } from './run.js?v=7';
 import { ready, call } from './shell.js?v=6';
-import { lookupPages, items as loadItems } from './lookup.js?v=5';
-import { rich, inline } from './rich.js?v=5';
+import { lookupPages, items as loadItems } from './lookup.js?v=7';
+import { rich, inline } from './rich.js?v=7';
 
 {
 const $ = s => document.querySelector(s);
@@ -74,7 +74,7 @@ async function loadSelected() {
   const srcs = [...new Set(B.list.map(m => m._from))];
   $('#fsrc').innerHTML = '<option value="">ทุกแหล่ง</option><option value="@official">เฉพาะเล่มทางการ</option><option value="@brew">เฉพาะ Homebrew</option>' +
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
-  status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง`, 100);
+  status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง${B.failed.length ? ` · โหลดไม่ได้ ${B.failed.length} เล่ม: ${B.failed.slice(0, 3).join(', ')}${B.failed.length > 3 ? '…' : ''} ลองรีเฟรชหน้า` : ''}`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
   renderList(); renderEnc(); renderRandPanel(); run.ready(); if (opened.has('find')) look.find();
 }
@@ -183,7 +183,7 @@ $('#dlgAdd').onclick = () => { if (sbKey) addEnc(sbKey); $('#dlg').close(); };
 /* ---------- Encounter ---------- */
 function addEnc(k) {
   const e = state.enc.find(x => x.key === k);
-  if (e) e.count++; else state.enc.push({ key: k, count: 1, name: '', hidden: true, roll: false, hp: [] });
+  if (e) { e.count = Math.min(25, e.count + 1); if (e.roll) rerollHp(e); } else state.enc.push({ key: k, count: 1, name: '', hidden: true, roll: false, hp: [] });
   save(); renderEnc();
 }
 function rerollHp(e) { const m = byKey.get(e.key); e.hp = Array.from({ length: e.count }, () => rollDice(hpFormula(m)) ?? hpOf(m)); }
@@ -191,7 +191,7 @@ function renderEnc() {
   const rows = state.enc.map((e, i) => {
     const m = byKey.get(e.key);
     if (!m) return `<div class="erow"><span></span><div class="muted">${esc(e.key.split('|')[0])} (ไม่อยู่ในแหล่งที่โหลด)</div><span></span><button data-erm="${i}">✕</button></div>`;
-    return `<div class="erow"><input type="number" min="1" max="30" value="${e.count}" data-e="${i}" data-f="count" aria-label="จำนวน">
+    return `<div class="erow"><input type="number" min="1" max="25" value="${e.count}" data-e="${i}" data-f="count" aria-label="จำนวน">
       <div><input type="text" value="${esc(e.name)}" placeholder="${esc(m.name)}" data-e="${i}" data-f="name" aria-label="ชื่อใน Avrae">
       <div class="row muted" style="margin-top:4px"><span>CR ${esc(crStr(m))} · ${fmt(xpOf(m) * e.count)} XP</span>
       <label class="row"><input type="checkbox" data-e="${i}" data-f="hidden" ${e.hidden ? 'checked' : ''}> ซ่อน HP/AC</label>
@@ -204,7 +204,7 @@ function renderEnc() {
 }
 $('#encList').addEventListener('change', e => {
   const t = e.target; if (t.dataset.e == null) return; const row = state.enc[t.dataset.e];
-  if (t.dataset.f === 'count') { row.count = Math.max(1, Math.min(30, +t.value || 1)); if (row.roll) rerollHp(row); }
+  if (t.dataset.f === 'count') { row.count = Math.max(1, Math.min(25, Math.floor(+t.value) || 1)); if (row.roll) rerollHp(row); }
   else if (t.type === 'checkbox') { row[t.dataset.f] = t.checked; if (t.dataset.f === 'roll' && t.checked) rerollHp(row); }
   else row[t.dataset.f] = t.value.trim();
   save(); setTimeout(renderEnc);
@@ -244,7 +244,7 @@ function renderSaved() {
   $('#savedEnc').innerHTML = '<option value="">เปิดที่บันทึกไว้…</option>' + Object.keys(state.saved).map(k => `<option>${esc(k)}</option>`).join('') + (Object.keys(state.saved).length ? '<option value="@del">— ลบที่เลือกล่าสุด —</option>' : '');
 }
 let lastLoaded = '';
-$('#saveEnc').onclick = () => { const n = $('#encName').value.trim() || `Encounter ${Object.keys(state.saved).length + 1}`; state.saved[n] = { party: state.party, enc: state.enc }; $('#encName').value = n; save(); renderSaved(); };
+$('#saveEnc').onclick = () => { const n = $('#encName').value.trim() || `Encounter ${Object.keys(state.saved).length + 1}`; state.saved[n] = structuredClone({ party: state.party, enc: state.enc }); $('#encName').value = n; save(); renderSaved(); };
 $('#savedEnc').onchange = e => {
   const v = e.target.value;
   if (v === '@del') { if (lastLoaded) { delete state.saved[lastLoaded]; lastLoaded = ''; save(); } renderSaved(); return; }
@@ -273,7 +273,7 @@ function renderRandPanel() {
   const { bud, chars, maxLv } = partyInfo();
   $('#rPool').textContent = `ภูมิประเทศ: ${reg.env.map(e => ENV_TH[e] || e).join(', ')} · มอนในถิ่นนี้ ${fmt(pool.length)} ตัว`;
   $('#rParty').innerHTML = `ปาร์ตี้ ${chars} Character (Level สูงสุด ${maxLv}) · งบ Low ${fmt(bud[0])} / Moderate ${fmt(bud[1])} / High ${fmt(bud[2])} XP<br>แก้ปาร์ตี้ได้ที่หน้า Encounter Builder`;
-  const types = [...new Set(regionPool(B.list, reg, { officialOnly: $('#rOfficial').checked }).map(baseType).filter(Boolean))].sort();
+  const types = [...new Set([...regionPool(B.list, reg, { officialOnly: $('#rOfficial').checked }).map(baseType).filter(Boolean), ...Object.keys(rState.types)])].sort(); // ประเภทที่เลือกไว้ต้องเห็นเสมอ ไม่อย่างนั้นเอาออกไม่ได้
   $('#rTypes').innerHTML = types.map(t => `<button class="chip ${rState.types[t] === 1 ? 'on' : rState.types[t] === 2 ? 'off' : ''}" data-rt="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="muted">—</span>';
 }
 $('#rRegion').onchange = () => { ls.set('rregion', $('#rRegion').value); renderRandPanel(); };
@@ -376,7 +376,7 @@ $('#lRoll').onclick = async () => {
 
 /* ---------- NPC + ลูกเต๋า ---------- */
 $('#nRoll').onclick = () => { $('#nOut').innerHTML = npcNames($('#nStyle').value).map(n => `<div>${esc(n)}</div>`).join(''); };
-$('#dRoll').onclick = () => { const r = rollDice($('#dExpr').value); $('#dOut').textContent = r == null ? 'รูปแบบไม่ถูก' : r; };
+$('#dRoll').onclick = () => { const r = rollDice($('#dExpr').value, -Infinity); $('#dOut').textContent = r == null ? 'ใส่แบบ 2d6+3' : r; };
 $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll').click(); });
 
 /* ---------- เริ่ม ---------- */

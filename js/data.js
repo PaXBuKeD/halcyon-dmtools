@@ -162,9 +162,9 @@ export async function resolveCopies(monsters, lookup, fetchSource) {
 
 /* ---------- ตัวโหลดหลัก ---------- */
 export class Bestiary {
-  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.allIndex = {}; }
+  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.done = new Map(); this.failed = []; this.allIndex = {}; }
   async loadFile(src, onProgress) {
-    if (this.loaded.has(src.url)) return [];
+    if (src.kind === 'base' && this.loaded.has(src.url)) return [];
     const d = await getJSON(src.url, onProgress);
     this.loaded.add(src.url);
     const ms = (d.monster || []).map(m => ({ ...m, _from: src.id, _kind: src.kind }));
@@ -177,13 +177,15 @@ export class Bestiary {
     try { await this.loadFile({ id: f[0], url: SRC + 'bestiary/' + f[1], kind: 'base' }); } catch {}
   }
   async add(sources, onStep) {
-    const fresh = [];
+    const fresh = []; this.failed = [];
     for (const [i, s] of sources.entries()) {
+      if (this.done.has(s.id)) continue; // เคยโหลดแล้ว ปิดแล้วเปิดใหม่ใช้ชุดเดิม
       onStep?.(i, sources.length, s);
-      try { fresh.push(...await this.loadFile(s)); } catch (e) { console.warn('โหลดไม่ได้', s.url, e); }
+      try { fresh.push(...await this.loadFile(s)); this.done.set(s.id, []); } catch (e) { this.failed.push(s.name); console.warn('โหลดไม่ได้', s.url, e); }
     }
     const resolved = await resolveCopies(fresh, this.raw, id => this.fetchSourceById(id));
-    for (const m of resolved) if (m._kind !== 'base' && !m._broken && m.cr != null) this.list.push(m);
+    for (const m of resolved) if (m._kind !== 'base' && !m._broken && m.cr != null) this.done.get(m._from)?.push(m);
+    this.list = [...this.done.values()].flat();
     this.list.sort((a, b) => a.name.localeCompare(b.name));
     return resolved.length;
   }

@@ -96,7 +96,7 @@ const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.se
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 
-let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),user=null,dm=false,busy=0,reqId=0;
+let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),user=null,dm=false,busy=0,reqId=0,got=''; // got = สัปดาห์ที่โหลดมาแล้ว ยังไม่โหลดห้ามกดลง เพราะการบันทึกส่งทั้งสัปดาห์ จะไปลบวันที่ลงไว้เดิม
 
 const days=()=>[...Array(7)].map((_,i)=>addD(wk,i));
 const avail=(id,dk,s)=>(slots[id]?.[dk]||[]).includes(s);
@@ -111,7 +111,7 @@ function render(){
     return `<article class="day${dk===tk?' now':''}"><h2>${DN[d.getDay()]} ${d.getDate()}<small>${MN[d.getMonth()]}</small></h2>`+
     SL.map(([s,l])=>{const w=who(dk,s),n=w.length,h=n>=3?'h3':n===2?'h2':n===1?'h1':'',on=edit&&avail(me,dk,s);
       return `<div class="slot"><span class="lab">${l}</span><span class="n ${h}">${n}</span><span class="names">${n?w.map(esc).join(', '):'—'}</span>`+
-      (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}">${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
+      (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}"${got===key(wk)?'':' disabled'}>${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
   $('disc').value=discord();
   $('login').hidden=dm;$('dmHint').hidden=!dm;$('dmBox').hidden=!dm;$('meBox').hidden=!dm;
 }
@@ -137,7 +137,7 @@ function renderDms(){
 
 function apply(r){
   dms=r.dms||[];
-  if(r.week===key(wk))slots=r.slots||{};
+  if(r.week===key(wk)){slots=r.slots||{};got=r.week}
   renderDms();render();
 }
 
@@ -156,20 +156,21 @@ async function load(quiet){
 const reload=async()=>{try{apply(await call('/calendar?week='+key(wk)))}catch(e){render()}}; // บันทึกไม่ผ่าน: กลับไปแสดงค่าจริง
 let queue=Promise.resolve();
 function post(body,okMsg){
-  busy++;reqId++;
+  busy++;reqId++;body={...body,week:key(wk)}; // จำสัปดาห์ไว้ตั้งแต่ตอนกด เผื่อเปลี่ยนสัปดาห์ก่อนถึงคิว
   queue=queue.then(async()=>{
     try{
-      const r=await call('/calendar',{...body,week:body.week||key(wk)});
+      const r=await call('/calendar',body);
       if(busy===1)apply(r);
       if(okMsg)say(okMsg);
       return r;
     }catch(e){if(['login','forbidden'].includes(e.code))dm=false;await reload();say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
-    finally{busy--}
+    finally{busy--;if(!busy&&got!==key(wk))load()}
   });
   return queue;
 }
 
 function toggle(dk,s){
+  if(got!==key(wk))return;
   const cur={...(slots[me]||{})},set=new Set(cur[dk]||[]);
   set.has(s)?set.delete(s):set.add(s);
   cur[dk]=SL.map(x=>x[0]).filter(x=>set.has(x));
@@ -180,9 +181,10 @@ function toggle(dk,s){
 
 $('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)toggle(b.dataset.d,b.dataset.s)});
 $('who').addEventListener('change',e=>{me=e.target.value;ls.set('dmcal-me',me);render()});
-$('prev').onclick=()=>{wk=addD(wk,-7);slots={};render();load()};
-$('next').onclick=()=>{wk=addD(wk,7);slots={};render();load()};
-$('today').onclick=()=>{wk=monday(new Date());slots={};render();load()};
+const go=w=>{wk=w;slots={};got='';render();load()};
+$('prev').onclick=()=>go(addD(wk,-7));
+$('next').onclick=()=>go(addD(wk,7));
+$('today').onclick=()=>go(monday(new Date()));
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('disc').value);$('copied').textContent='คัดลอกแล้ว'}catch(_){$('disc').select();$('copied').textContent='เลือกข้อความให้แล้ว กด Ctrl+C / ⌘C'}};
 
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('newName').value.trim();if(!n)return;

@@ -40,7 +40,7 @@ function draw() {
   if (!site) return; const here = now(), was = site.querySelector('.site-menu')?.scrollTop || 0;
   if ('dmOnly' in site.dataset) site.hidden = !me?.dm; // ปฏิทินมีผู้เล่นเปิดดูด้วย เมนูขึ้นเฉพาะ DM
   const link = ([k, t, u]) => `<a href="${esc(new URL(u ?? k, ROOT).href)}"${k === here ? ' aria-current="page"' : ''}${k === 'atlas' ? ' target="_blank" rel="noopener"' : ''}>${t}${k === 'rebuild' && count ? `<i aria-label="รอตรวจ ${count} คำขอ">${count}</i>` : ''}</a>`;
-  site.innerHTML = `<div class="site-top"><a class="site-mark" href="${ROOT}">Halcyon <b>DM</b></a><button class="site-btn" data-site="menu" aria-expanded="${site.classList.contains('open')}" aria-controls="site-menu">${count ? `<i>${count}</i>` : ''}เมนู</button></div>
+  site.innerHTML = `<div class="site-top"><a class="hub" href="https://paxbuked.github.io/halcyon/">← เว็บทั้งหมด</a><a class="site-mark" href="${ROOT}">Halcyon <b>DM</b></a><button class="site-btn" data-site="menu" aria-expanded="${site.classList.contains('open')}" aria-controls="site-menu">${count ? `<i>${count}</i>` : ''}เมนู</button></div>
   <nav class="site-menu" id="site-menu" aria-label="เมนูเว็บ DM">${MENU.map(([h, l]) => `<div class="site-g"><p>${h}</p>${l.map(link).join('')}</div>`).join('')}</nav>
   <div class="site-who">${me ? `${/^https:/.test(me.avatar || '') ? `<img src="${esc(me.avatar)}" alt="">` : ''}<span>${esc(me.name)}</span><button data-site="logout">ออก</button>` : '<button data-site="login">เข้าสู่ระบบด้วย Discord</button>'}</div>`;
   site.querySelector('.site-menu').scrollTop = was;

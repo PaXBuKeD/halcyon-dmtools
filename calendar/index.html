@@ -7,11 +7,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../css/style.css?v=5">
-<link rel="stylesheet" href="../css/shell.css?v=5">
+<link rel="stylesheet" href="../css/shell.css?v=6">
 <style>
 [hidden]{display:none!important}
 header{padding-bottom:14px}
 header a{color:#cdbb98}
+body:has(#site:not([hidden])) header .hub{display:none}
 .top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
 .bar button,.bar select{min-height:44px;background:#2c241c;color:#f3e6cc;border-color:#4a3c2e}
@@ -50,6 +51,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
 <body>
 <div id="site" data-page="calendar" data-dm-only hidden></div>
 <header>
+  <a class="hub" href="https://paxbuked.github.io/halcyon/">← เว็บทั้งหมด</a>
   <div class="top">
     <h1>ปฏิทินวันว่าง DM</h1>
   </div>
@@ -82,7 +84,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
   </div>
 </main>
 <script type="module">
-import { call, ready } from '../js/shell.js?v=6';
+import { call, ready } from '../js/shell.js?v=7';
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

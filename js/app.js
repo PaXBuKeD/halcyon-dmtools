@@ -5,7 +5,7 @@ import { npcNames, TIERS } from './screen.js?v=9';
 import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=9';
 import { regionPool, generate, swap } from './random.js?v=9';
 import { runPage, rosterOf } from './run.js?v=9';
-import { ready, call } from './shell.js?v=6';
+import { ready, call } from './shell.js?v=7';
 import { lookupPages, items as loadItems } from './lookup.js?v=9';
 import { rich, inline } from './rich.js?v=9';
 

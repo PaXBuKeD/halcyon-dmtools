@@ -1,6 +1,6 @@
 // สมุดบันทึก DM: โพสต์พร้อม Tag และรูป เจ้าของแก้เอง DM คนอื่นเพิ่มต่อท้ายได้ / ข้อมูลทั้งหมดมาจาก Worker ของ halcyon-desk (worker/codex.js) หลังตรวจ role แล้ว
 // ห้ามใส่เนื้อหาของโพสต์ลงใน repo นี้ เพราะ repo เปิดสาธารณะ
-import { call, gate, login, esc, API } from '../js/shell.js?v=6';
+import { call, gate, login, esc, API } from '../js/shell.js?v=7';
 import { ICON } from '../js/icons.js?v=5';
 
 const ATLAS = new URL('../../Halcyon-Chronicle-Atlas/', location.href).href, NOTION = 'https://www.notion.so/';

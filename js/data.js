@@ -91,7 +91,7 @@ export async function brewSources() {
 }
 
 /* ---------- _copy / _mod ---------- */
-const key = (name, source) => `${String(name).toLowerCase()}|${String(source).toLowerCase()}`;
+const low = s => String(s ?? '').toLowerCase(), key = (name, source) => `${String(name).toLowerCase()}|${String(source).toLowerCase()}`;
 
 function applyTxt(obj, rep, flags, props) {
   const re = new RegExp(rep.replace, flags || 'g');
@@ -104,7 +104,23 @@ function applyTxt(obj, rep, flags, props) {
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 const named = (arr, n) => arr.findIndex(e => e && (e === n || (e.name && e.name.toLowerCase() === String(n).toLowerCase())));
 
+/** ตัวแปรใน _mod เช่น <$title_short_name$> หรือ <$to_hit__str$> คิดจากค่าของมอนตัวนั้น */
+const ABM = (m, a) => Math.floor(((typeof m[a] === 'number' ? m[a] : 10) - 10) / 2);
+function pbNow(m) { const c = String(m.cr?.cr ?? m.cr ?? 0), n = c.includes('/') ? 0 : +c || 0; return n < 5 ? 2 : 2 + Math.ceil((n - 4) / 4); }
+function fillVars(v, m) {
+  if (typeof v === 'string') return v.replace(/<\$([^$]+)\$>/g, (_, t) => {
+    const [k, a] = t.split('__'), short = m.shortName && m.shortName !== true ? m.shortName : m.isNamedCreature ? m.name.split(/[ ,]/)[0] : m.name.toLowerCase();
+    if (k === 'name') return m.name; if (k === 'short_name') return m.isNamedCreature ? short : 'the ' + short; if (k === 'title_short_name') return m.isNamedCreature ? short : 'The ' + short;
+    if (k === 'dc' || k === 'spell_dc') return 8 + pbNow(m) + ABM(m, a); if (k === 'to_hit') { const n = pbNow(m) + ABM(m, a); return (n >= 0 ? '+' : '') + n; }
+    if (k === 'damage_mod') { const n = ABM(m, a); return n ? (n > 0 ? ' + ' : ' - ') + Math.abs(n) : ''; }
+    if (k === 'damage_avg') { const x = a.replace(/\b(str|dex|con|int|wis|cha)\b/g, z => ABM(m, z)); return /^[\d\s.+*-]+$/.test(x) ? Math.floor(x.split('+').reduce((n, y) => n + y.split('*').reduce((q, z) => q * z, 1), 0)) : ''; }
+    return '';
+  });
+  return Array.isArray(v) ? v.map(x => fillVars(x, m)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fillVars(x, m)])) : v;
+}
 function applyMod(m, prop, mod) {
+  if (prop.includes('.')) { const path = prop.split('.'), last = path.pop(); let o = m; for (const k of path) o = o?.[k]; if (o) applyMod(o, last, mod); return; } // เช่น spellcasting.0.daily.1e
+  mod = fillVars(mod, m);
   for (const md of asArr(mod)) {
     if (typeof md === 'string') { if (md === 'remove') delete m[prop]; continue; }
     const arr = () => (m[prop] = Array.isArray(m[prop]) ? m[prop] : []);
@@ -120,6 +136,7 @@ function applyMod(m, prop, mod) {
         break; }
       case 'removeArr': { const a = arr(); for (const n of asArr(md.names || md.items)) { const i = named(a, n.name ?? n); if (i >= 0) a.splice(i, 1); } break; }
       case 'setProp': { const path = md.prop.split('.'); let o = m; while (path.length > 1) { const p = path.shift(); o = o[p] = o[p] || {}; } o[path[0]] = md.value; break; }
+      case 'renameArr': for (const x of asArr(md.renames)) { const i = named(arr(), x.rename); if (i >= 0) m[prop][i] = { ...m[prop][i], name: x.with }; } break;
       case 'addSaves': m.save = { ...(m.save || {}), ...md.saves }; break;
       case 'addSkills': m.skill = { ...(m.skill || {}), ...Object.fromEntries(Object.entries(md.skills).map(([k, v]) => [k, `+${v}`])) }; break;
       case 'addSenses': m.senses = [...asArr(m.senses), ...asArr(md.senses).map(s => `${s.type} ${s.range} ft.`)]; break;
@@ -129,15 +146,21 @@ function applyMod(m, prop, mod) {
         const re = new RegExp(`\\{@${tag} ([-+]?\\d+)\\}`, 'g');
         const walk = v => typeof v === 'string' ? v.replace(re, (_, n) => `{@${tag} ${+n + md.scalar}}`)
           : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, walk(b)])) : v;
-        for (const p of ['action', 'bonus', 'reaction', 'trait', 'legendary', 'mythic', 'spellcasting']) if (m[p]) m[p] = walk(m[p]);
+        for (const p of /^[*_]$/.test(prop) ? ['action', 'bonus', 'reaction', 'trait', 'legendary', 'mythic', 'spellcasting'] : [prop]) if (m[p]) m[p] = walk(m[p]);
         break; }
-      case 'addSpells': case 'replaceSpells': case 'removeSpells': break; // ไม่กระทบคำสั่ง Avrae
+      case 'addSpells': case 'replaceSpells': case 'removeSpells': {
+        const sc = asArr(m.spellcasting)[0]; if (!sc) break;
+        const edit = (old, x) => md.mode === 'addSpells' ? [...asArr(old), ...asArr(x)] : md.mode === 'removeSpells' ? asArr(old).filter(y => !asArr(x).includes(y)) : asArr(old).flatMap(y => { const z = asArr(x).find(w => w.replace === y); return z ? asArr(z.with) : [y]; });
+        for (const [k, v] of Object.entries(md)) { if (k === 'mode') continue;
+          if (k === 'spells') for (const [lv, x] of Object.entries(v)) { const o = (sc.spells ||= {})[lv] ||= { spells: [] }; if (x.slots) o.slots = x.slots; o.spells = edit(o.spells, x.spells ?? x); }
+          else if (Array.isArray(v)) sc[k] = edit(sc[k], v); else for (const [n, x] of Object.entries(v)) (sc[k] ||= {})[n] = edit(sc[k][n], x); }
+        break; }
       default: break;
     }
   }
 }
 
-export async function resolveCopies(monsters, lookup, fetchSource) {
+export async function resolveCopies(monsters, lookup, fetchSource, templates) {
   // lookup: Map key -> monster (ข้อมูลดิบ) ; fetchSource(src) => โหลดไฟล์เล่มนั้นเพิ่มเมื่อหาต้นแบบไม่เจอ
   const done = new Map();
   async function resolve(m, depth = 0) {
@@ -148,12 +171,14 @@ export async function resolveCopies(monsters, lookup, fetchSource) {
     if (!base && fetchSource) { await fetchSource(m._copy.source); base = lookup.get(key(m._copy.name, m._copy.source)); }
     if (!base || depth > 5) { const o = { ...m, _broken: true }; done.set(k, o); return o; }
     base = await resolve(base, depth + 1);
-    const out = structuredClone(base);
+    const out = structuredClone(base), tps = m._copy._templates ? (await templates?.() || []) : [], tp = asArr(m._copy._templates).map(t => tps.find(x => low(x.name) === low(t.name) && low(x.source) === low(t.source))).filter(Boolean);
+    out._from = m._from; out._kind = m._kind; // สำเนาของมอนจากเล่มอื่นอยู่ในเล่มที่เขียนมัน ไม่ใช่เล่มต้นฉบับ
+    for (const t of tp) for (const [k2, v] of Object.entries(t.apply?._root || {})) out[k2] = structuredClone(v);
     for (const [k2, v] of Object.entries(m)) if (!k2.startsWith('_')) out[k2] = structuredClone(v);
     delete out._copy; delete out.reprintedAs; delete out._isCopy;
     const mods = m._copy._mod || {};
+    for (const t of tp) for (const [p, md] of Object.entries(t.apply?._mod || {})) applyMod(out, p, md);
     for (const [p, md] of Object.entries(mods)) applyMod(out, p, md);
-    if (m._copy._templates) out._templates = m._copy._templates;
     done.set(k, out);
     return out;
   }
@@ -177,7 +202,10 @@ export class Bestiary {
   }
   async fetchSourceById(id) {
     const f = Object.entries(this.allIndex).find(([s]) => s.toLowerCase() === String(id).toLowerCase());
-    if (!f) return;
+    if (!f) { // ต้นฉบับอยู่ใน Homebrew อีกเล่ม
+      try { const x = Object.entries(await getJSON(BREW + '_generated/index-sources.json')).find(([s]) => low(s) === low(id)); if (x) await this.loadFile({ id, url: BREW + x[1].split('/').map(encodeURIComponent).join('/'), kind: 'base' }); } catch {}
+      return;
+    }
     try { await this.loadFile({ id: f[0], url: SRC + 'bestiary/' + f[1], kind: 'base' }); } catch {}
   }
   async add(sources, onStep) {
@@ -187,7 +215,7 @@ export class Bestiary {
       onStep?.(i, sources.length, s);
       try { fresh.push(...await this.loadFile(s)); this.done.set(s.id, []); } catch (e) { this.failed.push(s.name); console.warn('โหลดไม่ได้', s.url, e); }
     }
-    const resolved = await resolveCopies(fresh, this.raw, id => this.fetchSourceById(id));
+    const resolved = await resolveCopies(fresh, this.raw, id => this.fetchSourceById(id), () => this.tpl ||= getJSON(SRC + 'bestiary/template.json').then(d => d.monsterTemplate).catch(() => { this.tpl = null; return []; }));
     for (const m of resolved) if (m._kind !== 'base' && !m._broken && m.cr != null) this.done.get(m._from)?.push(m);
     this.list = [...this.done.values()].flat();
     this.list.sort((a, b) => a.name.localeCompare(b.name));

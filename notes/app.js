@@ -48,10 +48,10 @@ const lost = m => { missing = [...new Set([...missing, ...m])]; };
 /** NPC และองค์กรที่อยู่ในเนื้อหน้า Notion / หน้าที่เพิ่งถูกแก้ให้ Worker อ่านใหม่ทีละหน้าแล้วดึงรายการอีกครั้ง */
 async function loadPeople(again) {
   try {
-    let j = await call('/codex/who'); people = j.list; lost(j.missing); if (!j.stale.length) return;
+    let j = await call('/codex/who'); if (!Array.isArray(j.list)) throw new Error('who'); people = j.list; lost(j.missing || []); if (!j.stale?.length) return;
     if (people.length) { index(); again(); } // แสดงของเดิมไปก่อน
     const left = [...j.stale]; let bad = 0; await Promise.all([1, 2, 3].map(async () => { while (left.length) try { await call('/codex/who', { id: left.shift() }); } catch { bad++; } }));
-    j = await call('/codex/who'); people = j.list; if (bad) lost(['NPC และองค์กรบางส่วน']);
+    j = await call('/codex/who'); if (Array.isArray(j.list)) people = j.list; if (bad) lost(['NPC และองค์กรบางส่วน']);
   } catch { lost(['NPC และองค์กร']); } finally { peopleOn = true; index(); again(); }
 }
 async function loadWorld() {
@@ -75,11 +75,12 @@ function fresh(v) {
 }
 async function file(path) { const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('hd_token') } }); if (!r.ok) throw new Error(path); return /^image\//.test(r.headers.get('Content-Type')) ? r.blob() : null; }
 const seen = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seen.unobserve(x.target); fillPic(x.target); } }, { rootMargin: '300px' });
-const fillPic = async i => { const { pic: v, big } = i.dataset; try { i.src = await pic(v, !big); } catch { i.remove(); } };
+const noPic = i => { const f = i.closest('.cv'); const b = i.closest('.shots button'); i.remove(); f?.classList.remove('pic'); if (b) b.outerHTML = '<p class="muted lost">โหลดรูปไม่ได้</p>'; }; // ภาพเสีย: กลับไปใช้ไอคอน
+const fillPic = async i => { const { pic: v, big } = i.dataset; try { i.src = await pic(v, !big); } catch { noPic(i); } };
 /** กรอบภาพมาตรฐานเดียวทุกการ์ด 2:3 / ภาพคนแนวตั้งเห็นครบทั้งตัว, ภาพแนวนอนของคนย่อให้เห็นครบบนพื้นเบลอของภาพเดียวกัน, ภาพวิวเติมเต็มกรอบ */
 const fit = i => { const f = i.closest('.cv'); if (!f || f.dataset.fit === 'view' || !i.naturalWidth) return; const r = i.naturalWidth / i.naturalHeight; if (r > .85) { f.style.setProperty('--bg', `url("${i.src}")`); f.classList.add('whole'); } };
 const img = (v, big, alt = '') => `<img alt="${esc(alt)}" referrerpolicy="no-referrer" data-pic="${esc(v)}"${big ? ' data-big="1"' : ''}>`;
-const wake = box => box.querySelectorAll('img[data-pic]').forEach(i => { i.onerror = () => i.remove(); i.onload = () => { fit(i); i.closest('.shots button')?.classList.toggle('wide', i.naturalWidth > i.naturalHeight * 1.1); }; seen.observe(i); });
+const wake = box => box.querySelectorAll('img[data-pic]').forEach(i => { i.onerror = () => noPic(i); i.onload = () => { fit(i); i.closest('.shots button')?.classList.toggle('wide', i.naturalWidth > i.naturalHeight * 1.1); }; seen.observe(i); });
 const icon = t => `<svg viewBox="0 0 512 512" aria-hidden="true"><path fill="currentColor" d="${ICON[PIC[t]] || ICON['open-book']}"/></svg>`;
 const kind = x => x.tags.find(t => PIC[t]) || 'Lore';
 /** ภาพของการ์ด: รูปแรก / สถานที่ที่ไม่มีรูปใช้แผนที่ของ Atlas ตรงหมุด / อย่างอื่นใช้ไอคอนตาม Tag */
@@ -128,7 +129,7 @@ function list() {
   // ยังไม่ได้กรอง: แบ่งเป็นหมวด หมวดละไม่เกิน 6 ใบ กดดูทั้งหมดเพื่อกรองหมวดนั้น / ชุดที่มีแต่สถานที่ใช้กรอบแนวนอน 16:9 เห็นวิวและแผนที่กว้าง
   const plain = !q.length && !F.tags.size && F.sort === 'new', grid = y => `<div class="nb-grid${y.every(x => ['Land', 'Location'].includes(kind(x))) ? ' wide' : ''}">${y.map(card).join('')}</div>`;
   const secs = plain ? [['DM เขียน', '', l.filter(x => !x.world)], ...[...MAIN, ...WORLD].map(t => [t, t, l.filter(x => x.world && kind(x) === t)])].filter(([, , y]) => y.length) : [];
-  $('list').innerHTML = gone + (!l.length ? `<p class="muted">${none}</p>` : plain ? secs.map(([h, t, y]) => `<section><div class="nb-sec"><h2>${h} <small>${y.length}</small></h2>${y.length > 6 ? `<button class="lnk" ${t ? `data-tag="${t}"` : 'data-src="dm"'}>ดูทั้งหมด</button>` : ''}</div>${grid(t || F.src !== 'dm' ? y.slice(0, 6) : y)}</section>`).join('') : grid(l.slice(0, F.n)) + (l.length > F.n ? `<button class="nb-more" data-do="more">แสดงเพิ่ม (เหลือ ${l.length - F.n})</button>` : ''));
+  $('list').innerHTML = gone + (!l.length ? `<p class="muted">${none}</p>` : plain ? secs.map(([h, t, y]) => `<section><div class="nb-sec"><h2>${h} <small>${y.length}</small></h2>${y.length > 6 && (t || F.src !== 'dm') ? `<button class="lnk" ${t ? `data-tag="${t}"` : 'data-src="dm"'}>ดูทั้งหมด</button>` : ''}</div>${grid(t || F.src !== 'dm' ? y.slice(0, 6) : y)}</section>`).join('') : grid(l.slice(0, F.n)) + (l.length > F.n ? `<button class="nb-more" data-do="more">แสดงเพิ่ม (เหลือ ${l.length - F.n})</button>` : ''));
   wake($('list'));
 }
 
@@ -267,7 +268,7 @@ function route() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if (d.tag) { F.tags.has(d.tag) ? F.tags.delete(d.tag) : F.tags.add(d.tag); F.n = 48; list(); if (d.tag && b.closest(".nb-sec")) scrollTo(0, 0); [...$('tags').children].find(x => x.dataset.tag === d.tag)?.focus({ preventScroll: true }); }
-  if (d.src) { F.src = d.src; F.n = 48; for (const x of $('src').children) x.setAttribute('aria-pressed', x === b); list(); }
+  if (d.src) { F.src = d.src; F.n = 48; for (const x of $('src').children) x.setAttribute('aria-pressed', x.dataset.src === d.src); list(); if (!b.isConnected) { scrollTo(0, 0); $('src').querySelector(`[data-src="${d.src}"]`)?.focus({ preventScroll: true }); } }
   if (d.zoom) zoom(d.zoom);
   if (d.do === 'more') { F.n += 48; list(); } if (d.do === 'new') location.hash = 'new'; if (d.do === 'new-here') { from = here.ref; location.hash = 'new'; }
   if (d.do === 'edit') location.hash = `p-${here.id}-edit`; if (d.do === 'drop') drop('post', here.id); if (d.do === 'drop-add') drop('add', d.id);

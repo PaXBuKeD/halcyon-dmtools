@@ -164,11 +164,13 @@ export async function resolveCopies(monsters, lookup, fetchSource) {
 
 /* ---------- ตัวโหลดหลัก ---------- */
 export class Bestiary {
-  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.done = new Map(); this.failed = []; this.allIndex = {}; }
+  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.done = new Map(); this.failed = []; this.allIndex = {}; this.defs = new Map(); }
   async loadFile(src, onProgress) {
     if (src.kind === 'base' && this.loaded.has(src.url)) return [];
     const d = await getJSON(src.url, onProgress);
     this.loaded.add(src.url);
+    // คำที่เล่มนั้นนิยามเอง เช่น Condition หรือ Spell ของ Homebrew ใช้ตอนกดชื่อใน Stat Block
+    if (src.kind === 'brew') for (const [k, l] of Object.entries({ rule: ['condition', 'status', 'disease', 'variantrule', 'hazard', 'action'], spell: ['spell'], item: ['item', 'baseitem'] })) for (const p of l) for (const x of d[p] || []) { const n = `${k}:${String(x.name).toLowerCase()}`; if (!x._copy && !this.defs.has(n)) this.defs.set(n, { raw: x, book: src.name }); }
     const ms = (d.monster || []).map(m => ({ ...m, _from: src.id, _kind: src.kind }));
     for (const m of ms) this.raw.set(key(m.name, m.source), m);
     return ms;

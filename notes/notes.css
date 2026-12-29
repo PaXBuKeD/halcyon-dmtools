@@ -1,5 +1,5 @@
 /* สมุดบันทึก DM: บอร์ดการ์ด หน้าโพสต์ และฟอร์ม ใช้สีจาก css/style.css */
-main{max-width:1400px}
+main{max-width:1400px;overflow-wrap:anywhere}
 .nb-top{display:flex;justify-content:space-between;align-items:center;gap:12px 20px;flex-wrap:wrap}.nb-top h1{margin:0;font-size:30px}
 .nb-q{width:100%;min-height:48px;font-size:18px;padding:8px 16px;margin:16px 0 12px}
 button.pri{min-height:44px;padding:8px 18px;font-weight:600}
@@ -44,3 +44,4 @@ button.pri{min-height:44px;padding:8px 18px;font-weight:600}
 #zoom{border:0;background:#000d;max-width:none;max-height:none;width:100vw;height:100dvh;padding:16px;cursor:zoom-out}#zoom[open]{display:grid;place-items:center}#zoom img{max-width:100%;max-height:calc(100dvh - 32px);object-fit:contain}
 @media(max-width:899px){.pg{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.nb-grid{gap:10px}.bd>.shots{float:none;width:min(100%,280px);margin:0 auto 16px}.two{grid-template-columns:minmax(0,1fr)}.nb-bar .seg{width:100%}.nb-bar .seg button{flex:1;padding:6px}.nb-tags{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}.nb-tags .tg{flex:none;min-height:42px}.nb-top button{width:100%}}
+.shots .lost{display:grid;place-items:center;text-align:center;margin:0;padding:8px;border-radius:10px;background:var(--code);font-size:14px}

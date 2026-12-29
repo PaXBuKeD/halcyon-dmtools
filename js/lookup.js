@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf } from './render.js?v=11';
-import { getJSON, SRC } from './data.js?v=11';
-import { rich, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=11';
-import { ICON } from './icons.js?v=11';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=11';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=11';
+import { esc, crStr, crNum, typeOf } from './render.js?v=12';
+import { getJSON, SRC } from './data.js?v=12';
+import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=12';
+import { ICON } from './icons.js?v=12';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=12';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=12';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -44,9 +44,17 @@ export const items = () => itemP ||= (async () => {
   const tpl = new Map((base.itemEntry || []).map(x => [`${x.name}|${x.source}`, x.entriesTemplate]));
   const fill = (e, i) => typeof e === 'string' ? /^\{#itemEntry /.test(e) ? fill(tpl.get(((a, b) => `${a}|${b || 'DMG'}`)(...e.slice(12, -1).split('|'))) || '', i) : e.replace(/\{\{item\.(\w+)\}\}|\{\{getFullImmRes item\.(\w+)\}\}|\{=([\w.]+)(?:\/\w+)?\}/g, (_, a, c, b) => c ? arr(i[c]).filter(v => typeof v === 'string').join(', ') : i[a || b] ?? '') : Array.isArray(e) ? e.flatMap(x => typeof x === 'string' && /^\{#itemEntry /.test(x) ? fill(x, i) : [fill(x, i)]) : e && typeof e === 'object' ? Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === 'object' || typeof v === 'string' ? fill(v, i) : v])) : e;
   const orig = new Map([...d.item, ...(base.baseitem || [])].map(x => [low(`${x.name}|${x.source}`), x])), un = x => x._copy ? { ...un(orig.get(low(`${x._copy.name}|${x._copy.source}`)) || {}), ...x, _copy: undefined } : x;
-  const all = [...d.item.map(un), ...(gv.magicvariant || []).filter(v => v.inherits).map(v => ({ ...v.inherits, name: v.name, type: v.type, entries: v.entries || v.inherits.entries, source: v.inherits.source }))].filter(i => i.rarity && !/^(none|unknown.*)$/.test(i.rarity)).map(i => ({ ...i, entries: fill(i.entries || [], i) }));
+  const all = [...d.item.map(un), ...(gv.magicvariant || []).filter(v => v.inherits).map(v => ({ ...v.inherits, name: v.name.replace(/ \(\*\)$/, ''), type: v.type, requires: v.requires, entries: v.entries || v.inherits.entries, source: v.inherits.source }))].filter(i => i.rarity && !/^(none|unknown.*)$/.test(i.rarity)).map(i => ({ ...i, entries: fill(i.entries || [], i) }));
   return pickFirst(all, ITEM_ORDER).map(i => ({ kind: 'item', name: i.name, key: 'item:' + low(i.name), rarity: i.rarity, sub: [rarityText(i), itemType(i), i.reqAttune && 'Attunement'].filter(Boolean).join(' · '), book: bk.get(i.source) || i.source, raw: i, hay: low(i.name), off: ['XDMG', 'TCE', 'FTD'].includes(i.source) || /^(P|SC)/.test(i.type || '') && i.source === 'XPHB' ? '' : 'ไม่อยู่ในหนังสือที่ D02 ให้แจก' }));
 })().catch(e => { itemP = null; throw e; });
+
+/** ของธรรมดา เช่น Dagger หรือ Smith's Tools ใช้เฉพาะตอนกดชื่อในคำอธิบาย ไม่ปนในผลค้นหา Magic Item */
+let gearP = null;
+const gear = () => gearP ||= (async () => {
+  const [d, b, bk] = await Promise.all([getJSON(SRC + 'items.json'), getJSON(SRC + 'items-base.json'), books()]);
+  const grp = i => (d.itemGroup || []).includes(i);
+  return pickFirst([...b.baseitem, ...d.item, ...(d.itemGroup || [])].filter(i => !i._copy && (grp(i) || /^(none|unknown.*)$/.test(i.rarity || 'none'))), ['XPHB', 'XDMG', 'PHB', 'DMG']).map(i => ({ kind: grp(i) && !/^(none|unknown.*)$/.test(i.rarity || 'none') ? 'item' : 'gear', name: i.name, sub: gearType(i), book: bk.get(i.source) || i.source, raw: i }));
+})().catch(e => { gearP = null; throw e; });
 
 /* ---------- การ์ดกฎ ---------- */
 const campNote = name => { const c = campList.find(x => x.cat === 'r08' && low(x.name) === low(name)); return c ? `<div class="note"><b>กฎที่ปรับในแคมเปญ*</b><ul>${c.th.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''; };
@@ -84,16 +92,24 @@ function library(box, { cats, load, hint, other, open }) {
 }
 
 const credit = box => box.insertAdjacentHTML('beforeend', '<p class="muted cr">ไอคอนจาก <a href="https://game-icons.net" target="_blank" rel="noopener">game-icons.net</a> (CC BY 3.0)</p>');
-export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go }) {
+const ALIAS = { grapple: 'grappled', 'prone condition': 'prone', 'total cover': 'cover' }; // ชื่อที่บางเล่มเขียนไม่ตรงกับกฎ
+/** "+1 Longsword" ใช้คำอธิบายของ +1 Weapon */
+const plus = (l, n) => { const [, b, t] = n.match(/^(\+\d) (.+)$/) || []; return b && l.find(y => low(y.name).startsWith(`${b} ${/shield/.test(t) ? 'shield' : /armor|mail|plate|leather/.test(t) ? 'armor' : 'weapon'}`)); };
+export function lookupPages({ find, rule, camp, monsters, monsterHtml, defs, ls, go }) {
   /* ---------- หน้าต่างย่อย ---------- */
   const dlg = document.createElement('dialog'); dlg.id = 'ref'; document.body.append(dlg); dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
-  const body = x => x.kind === 'spell' ? campNote(x.name) + spellHtml(x.raw) : x.kind === 'item' ? campNote(x.name) + itemHtml(x.raw) : x.kind === 'monster' ? monsterHtml(x.raw) : ruleBody(x);
+  const body = x => x.kind === 'spell' ? campNote(x.name) + spellHtml(x.raw) : x.kind === 'item' ? campNote(x.name) + itemHtml(x.raw) : x.kind === 'gear' ? gearHtml(x.raw) : x.kind === 'monster' ? monsterHtml(x.raw) : ruleBody(x);
   const CATN = Object.fromEntries([...RULE_CATS, ...CAMP_CATS]);
   const view = x => `${x.kind === 'monster' ? '' : `<div class="dh">${!x.kind && x.tile ? `<span class="ic c-${x.cat}">${icon(x.tile[0])}</span>` : ''}<h2>${esc(x.name)}</h2></div><p class="muted lk-sub">${esc([x.kind ? x.sub : CATN[x.cat], x.note, x.book].filter(Boolean).join(' · '))}</p>`}${x.off ? `<p class="warn">${esc(x.off)}</p>` : ''}${body(x)}`;
   const showDlg = h => { dlg.innerHTML = `<div class="sb">${h}</div><div class="dlg-f"><button data-close>ปิด</button></div>`; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; };
   async function openRef(ref) {
     const i = ref.indexOf(':'), k = ref.slice(0, i), n = low(ref.slice(i + 1)); showDlg('<p class="muted">กำลังโหลด…</p>');
-    try { const l = await (k === 'spell' ? spells() : k === 'item' ? items() : rules()), x = l.find(y => (k === 'rule' ? y.key : low(y.name)) === n) || l.find(y => low(y.name) === n.replace(/ \[[^\]]*\]$/, '')); showDlg(x ? view(x) : `<h2>${esc(ref.slice(i + 1))}</h2><p>ไม่มีคำอธิบายในข้อมูล</p>`); } catch { showDlg('<p>โหลดไม่สำเร็จ ลองใหม่อีกครั้ง</p>'); }
+    const own = (k, n) => { const y = defs().get(`${k}:${n}`); return y && { name: y.raw.name, cat: '', kind: k === 'rule' ? '' : k === 'item' && /^(none|unknown.*)?$/.test(y.raw.rarity || '') ? 'gear' : k, sub: k === 'spell' ? [levelText(y.raw), schoolText(y.raw)].filter(Boolean).join(' · ') : k === 'item' ? itemType(y.raw) : '', book: y.book, raw: y.raw, th: [], key: '', full: y.raw.entries }; };
+    try {
+      const l = await (k === 'spell' ? spells() : k === 'item' ? items() : rules()), m = ALIAS[n] || n;
+      const x = l.find(y => (k === 'rule' ? y.key : low(y.name)) === m) || l.find(y => low(y.name) === m.replace(/ \[[^\]]*\]$/, '')) || (k === 'item' && ((await gear()).find(y => low(y.name) === n) || plus(l, n))) || own(k, n) || own('rule', n);
+      showDlg(x ? view(x) : `<h2>${esc(ref.slice(i + 1))}</h2><p>ไม่มีคำอธิบายในข้อมูล</p>`);
+    } catch { showDlg('<p>โหลดไม่สำเร็จ ลองใหม่อีกครั้ง</p>'); }
   }
   document.addEventListener('click', e => {
     const r = e.target.closest('[data-ref]'); if (r) { e.preventDefault(); openRef(r.dataset.ref); return; }
@@ -129,7 +145,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go })
     let tm; q.oninput = () => { clearTimeout(tm); tm = setTimeout(draw, 160); }; $('#lkLv').onchange = $('#lkRa').onchange = draw;
     q.onkeydown = e => { if (e.key === 'Enter' && res[0]) open(res[0]); };
     find.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.kind) { kind = b.dataset.kind; draw(); } else if (b.dataset.i) open(res[+b.dataset.i]);
-      else if (b.dataset.rec) { const l = b.dataset.rk === 'spell' ? await spells() : b.dataset.rk === 'item' ? await items() : b.dataset.rk === 'monster' ? mons() : [...campList, ...await rules()], x = l.find(y => y.key === b.dataset.rec); if (x) open(x); } });
+      else if (b.dataset.rec) try { const l = b.dataset.rk === 'spell' ? await spells() : b.dataset.rk === 'item' ? await items() : b.dataset.rk === 'monster' ? mons() : [...campList, ...await rules()], x = l.find(y => y.key === b.dataset.rec); if (x) open(x); } catch { showDlg('<p>โหลดไม่สำเร็จ ลองใหม่อีกครั้ง</p>'); } });
     draw(); return s => { if (s != null) { q.value = s; kind = 'all'; } draw(); };
   }
   let findDraw = null; const openFind = s => { if (!findDraw) { findDraw = makeFind(); if (s != null) findDraw(s); } else findDraw(s); };

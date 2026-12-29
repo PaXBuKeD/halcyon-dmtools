@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=22';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=23';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -48,6 +48,8 @@ function damageFrom(raw, cond, flat) {
     // ดาเมจที่มาทีหลัง เช่น "takes 5 (1d10) Fire damage at the start of each of its turns" ไม่รวมกับดาเมจตอนโดน
     const at = raw.slice(0, x.index).search(/[.:](?:\s|")[^.:]*$/), sent = strip(raw.slice(at + 1, x.index));
     if (parts.length && at !== first && /\b(whenever|each time|at the (?:start|end) of (?:each|its|the|their)|instead|until the grapple ends|start(?:s|ing) its turn)\b/i.test(sent + ' ' + (after.match(/^\s*,?\s*(?:at the|each time|whenever|instead).*/i)?.[0] || ''))) { cond?.push(`${dice} ${type} ${(after.match(/^\s*,?\s*(?:at the|each time|whenever).*/i)?.[0] || sent.replace(/[\s(]*\d+[\s(]*$/, '')).replace(/^[\s,.:"]+/, '').slice(0, 90).trim()}`); continue; }
+    // ดาเมจที่มีเงื่อนไขนำหน้า เช่น "If … moved 20+ feet straight toward it …, the target takes an extra 3 (1d6)" ไม่บวกให้เอง จดไว้ในข้อความ
+    const iff = parts.length && at !== first && /^[\s"]*((?:if|when|while)\b.*?),[^,]*$/i.exec(sent); if (iff) { cond?.push(`+${dice} ${type} ${iff[1].replace(/^\w/, c => c.toLowerCase()).slice(0, 150)}`); continue; }
     if (!parts.length) first = at;
     parts.push(/[+-]/.test(dice) ? `(${dice})[${type}]` : `${dice}[${type}]`);
   }
@@ -83,18 +85,18 @@ export function parseAction(a) {
   if (hit) {
     const cut = afterHit(raw), hitPart = (cut ? cut[0] : raw).split(/\{@h\}/)[1] ?? raw;
     const cond = [];
-    const head = hitPart.split(/\{@m\}|\{@hom\}/)[0], dmg = damageFrom(head, cond, 'any') || (raw.includes('{@h}') && looseDamage(head)) || '';
+    const head = hitPart.split(/\{@m\}|\{@hom\}/)[0], dmg = (/^\s*\d+ \(\{@damage [^}]+\}\)\s*\./.test(head) ? looseDamage(head.slice(0, head.indexOf('.'))) : damageFrom(head, cond, 'any')) || (raw.includes('{@h}') && looseDamage(head)) || '';
     if (cut) { const d = cut[1].match(/\{@dc (\d+)/), v = cut[1].match(/\{@actSave (\w+)/) || strip(cut[1]).match(/(\w+) saving throw/i); cond.push(`then ${d ? `DC ${d[1]} ` : ''}${v ? v[1].slice(0, 3).toUpperCase() + ' ' : ''}save`); }
     const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
     return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };
   }
   const dc = raw.match(/\{@dc (\d+)\}/);
-  const save = raw.match(/\{@actSave (\w+)\}/) || strip(raw).match(/(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i);
+  const save = raw.match(/\{@actSave (\w+)\}/) || strip(raw).match(/(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i) || strip(raw).match(/DC \d+ (Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) save\b/i);
   if (dc && save) {
     const ab = save[1].slice(0, 3).toUpperCase();
     const failPart = raw.split(/\{@actSaveFail[^}]*\}/)[1] ?? raw;
     const cond = [], fail = failPart.split(/\{@actSaveSuccess\}/)[0], dmg = damageFrom(fail, cond, true) || untyped(fail);
-    const half = /half as much|half damage|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
+    const half = /half as much|half damage|save for half\b(?! dist)|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
     return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}${cond.map(c => '; ' + c).join('')}`) };
   }
   const dmg = damageFrom(raw);
@@ -111,11 +113,19 @@ function split(a) {
 }
 /** บางเล่มเขียน "{@hit 15 + PB}" หรือ "{@damage 2d4;2d6;2d8}" ซึ่ง Avrae ทอยไม่ได้: คิด PB เป็นเลข และใช้ลูกเต๋าขั้นแรก */
 const plainNums = (a, pb) => { const t = JSON.stringify(a.entries ?? ''), u = t.replace(/\{@(hit|dc|damage|dice) ([^{}|]*?)\s*\+\s*PB\b([^{}]*)\}/g, (_, k, n, z) => `{@${k} ${/^[-+]?\d+$/.test(n.trim()) ? (+n + pb) + z : `${n} + ${pb}${z}`}}`).replace(/\{@(damage|dice) ([^{};|]+);[^{}|]*/g, '{@$1 $2'); return u === t ? a : { ...a, entries: JSON.parse(u), _pb: /\bPB\b/.test(t) }; };
+/** บางเล่มพิมพ์ "Attack Roll: +6 … Hit:", "DC 15 Wisdom save" เป็นข้อความธรรมดา: ใส่แท็กให้ก่อนอ่าน ไม่อย่างนั้นกลายเป็นท่าที่โดนเสมอ */
+const AB6 = 'Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma';
+const tagged = a => { const t = JSON.stringify(a.entries ?? ''); let u = t;
+  if (!u.includes('{@hit ')) { u = u.replace(/((?:\{@atkr? [^}]*\}|(?:Attack Roll|Weapon Attack|Spell Attack)(?:\|\w+)*\}?)\s*:?\s*)\+\s*(\d+)(?:\s*(?:plus|\+)\s*PB\b)?/i, (x, k, n) => `${k}{@hit ${n}${/PB$/i.test(x) ? ' + PB' : ''}}`); if (u !== t && !u.includes('{@h}')) u = u.replace(/\bHit:\s*/, '{@h}'); }
+  if (!u.includes('{@dc ')) u = u.replace(new RegExp(`\\bDC (\\d+)(?= (?:${AB6}) sav)`, 'gi'), '{@dc $1}').replace(new RegExp(`((?:\\{@actSave \\w+\\}|(?:${AB6}) saving throw):?\\s*)DC (\\d+)`, 'gi'), '$1{@dc $2}');
+  if (u !== t && !u.includes('{@actSaveFail') && /\{@dc /.test(u)) u = u.replace(/\bFailure:\s*/, '{@actSaveFail} ').replace(/\bSuccess:\s*/, '{@actSaveSuccess} ');
+  u = u.replace(/\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)(?=\s*\w+ damage)/gi, '({@damage $1})');
+  return u === t ? a : { ...a, entries: JSON.parse(u) }; };
 export function actionsOf(m) {
   const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA'], ['mythic', 'MA']];
   const out = [];
   const seen = new Set();
-  for (const [p, tagx] of groups) for (const a0 of asArr(m[p])) if (a0 && a0.name) for (const [b0, parent, label, hit] of split(a0)) {
+  for (const [p, tagx] of groups) for (const a0 of asArr(m[p])) if (a0 && a0.name) for (const [b0, parent, label, hit] of split(tagged(a0))) {
     const a = plainNums(b0, pbOf(m));
     const x = { ...parseAction(a), group: tagx, title: strip(a.name), full: strip(rawText(a.entries)).trim(), entries: a.entries, recharge: (a.name.match(/\{@recharge ?(\d?)/) || [])[1] ?? '', day: +(strip(a.name).match(/(\d+)\/Day/i)?.[1] || 0), rest: /\(recharges? after a?\s*(short|long)/i.test(strip(a.name)), cost: +(strip(a.name).match(/\((?:costs? )?(\d) (?:legendary )?(?:actions?|uses?)\b/i)?.[1] || 1) };
     if (a._pb && /\D/.test(String(m.pbNote || '').replace('+', ''))) x.text = clean([x.text, `คิด PB เป็น +${pbOf(m)}`].filter(Boolean).join('; '));

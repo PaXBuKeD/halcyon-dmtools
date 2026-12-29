@@ -1,9 +1,11 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=17';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=18';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
 export const clean = s => String(s ?? '').replace(/[“”"]/g, "'").replace(/[|`]/g, '/').replace(/\s+/g, ' ').trim();
+/** ชื่อใน Combat: Avrae แทน # ด้วยเลข และตัดเครื่องหมายคำพูดหัวท้ายตอนค้นชื่อ จึงเอาออกตั้งแต่แรก */
+export const tidy = s => clean(String(s ?? '').replace(/[“”"#]/g, '')).replace(/^'+\s*|\s*'+$/g, '');
 const q = s => `"${clean(s)}"`;
 const DMG_TYPES = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
 const SKILL_KEY = s => s.replace(/\s+(\w)/g, (_, c) => c.toUpperCase()).replace(/^\w/, c => c.toLowerCase()); // "sleight of hand" -> sleightOfHand
@@ -119,7 +121,7 @@ export function actionsOf(m) {
 // opt: { count, name, group, hidden, rolledHp:[...], prefix }
 export function buildCommands(m, opt = {}) {
   const count = Math.max(1, opt.count | 0 || 1);
-  const display = clean(opt.name || m.name);
+  const display = tidy(opt.name) || tidy(m.name);
   const pb = pbOf(m);
   const init = initMod(m);
   const notes = [];

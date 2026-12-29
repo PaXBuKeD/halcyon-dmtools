@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=17';
-import { rich, inline } from './rich.js?v=17';
-import { actionsOf, clean } from './avrae.js?v=17';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=18';
+import { rich, inline } from './rich.js?v=18';
+import { actionsOf, clean, tidy } from './avrae.js?v=18';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -12,7 +12,7 @@ const TYPES = d => [...new Set([...String(d).matchAll(/\[(\w+)\]/g)].map(x => x[
 /** ชื่อของแต่ละแถวใน Encounter: ชื่อซ้ำกัน (เช่นมอนชื่อเดียวกันจากสองเล่ม) เติมตัวอักษรให้ต่างกัน เพราะ Avrae ไม่รับชื่อซ้ำ */
 export function rowNames(enc, byKey) {
   const used = new Set();
-  return enc.map(e => { const m = byKey.get(e.key); if (!m) return ''; const base = clean(e.name) || clean(m.name); let n = base; for (let c = 66; used.has(n.toLowerCase()); c++) n = `${base} ${c < 91 ? String.fromCharCode(c) : c}`; used.add(n.toLowerCase()); return n; });
+  return enc.map(e => { const m = byKey.get(e.key); if (!m) return ''; const base = tidy(e.name) || tidy(m.name); let n = base; for (let c = 66; used.has(n.toLowerCase()); c++) n = `${base} ${c < 91 ? String.fromCharCode(c) : c}`; used.add(n.toLowerCase()); return n; });
 }
 /** ชื่อใน Avrae ของมอนแต่ละตัว ตรงกับที่ !i add ตั้งให้ (ชื่อเดียว = ไม่มีเลข, หลายตัว = เติมเลขจากเลขว่างตัวแรก) */
 export function rosterOf(enc, byKey, taken = []) {

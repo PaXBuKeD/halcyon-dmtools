@@ -18,7 +18,7 @@ const when = t => new Date(t).toLocaleDateString('th-TH', { day: 'numeric', mont
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’-]/g, '');
 
 /* ---------- ข้อมูล ---------- */
-let posts = [], adds = [], world = [], missing = [], worldOn = false, all = new Map(), pins = new Map();
+let posts = [], adds = [], world = [], people = [], missing = [], worldOn = false, peopleOn = false, all = new Map(), pins = new Map();
 const F = { q: '', tags: new Set(), src: 'all', sort: 'new', n: 48 };
 /** หมุดของ Atlas ที่ยังไม่มีแถวใน Notion ใช้ ref "s:<ชื่อในลิงก์>" พอมีแถวแล้วของที่เขียนไว้ย้ายไปอยู่กับแถวนั้นเอง */
 function index() {
@@ -26,7 +26,7 @@ function index() {
   for (const a of adds) a.ref = to(a.ref); for (const p of posts) p.links = [...new Set(p.links.map(to))];
   const by = new Map(); for (const a of adds) by.set(a.ref, [...(by.get(a.ref) || []), a]);
   const item = (ref, x, more) => { const l = by.get(ref) || [], o = { ref, ...x, ...more, adds: l }; o.name = norm(`${x.title} ${x.th}`); o.find = norm([x.title, x.th, o.tags.join(' '), x.sub, x.body, ...(x.facts || []).flat(), ...l.map(a => a.body)].join(' ')); return [ref, o]; };
-  all = new Map([...posts.map(p => item('p:' + p.id, p, {})), ...world.map(w => item(w.pin || 'n:' + w.id, w, { world: true, tags: [w.tag], imgs: w.img ? [w.img] : [], links: w.land ? ['n:' + w.land] : [], w: w.w === false ? null : w.w || pins.get(w.id) || null }))]);
+  all = new Map([...posts.map(p => item('p:' + p.id, p, {})), ...[...world, ...people].map(w => item(w.pin || w.ref || 'n:' + w.id, w, { world: true, tags: [w.tag], imgs: w.img ? [w.img] : [], links: w.links || (w.land ? ['n:' + w.land] : []), w: w.w === false ? null : w.w || pins.get(w.id) || null }))]);
 }
 const linkOf = ref => '#' + ref.replace(':', '-');
 let raw = '';
@@ -44,23 +44,33 @@ async function sync() {
     if ($('list')) list(); else if (here) { const x = all.get(here.ref); if (x) page(x); else { toast('โพสต์นี้ถูกลบไปแล้ว'); location.hash = ''; return; } } scrollTo(0, y);
   } catch { /* เน็ตหลุดชั่วคราว ลองใหม่รอบหน้า */ } finally { syncing = false; }
 }
+const lost = m => { missing = [...new Set([...missing, ...m])]; };
+/** NPC และองค์กรที่อยู่ในเนื้อหน้า Notion / หน้าที่เพิ่งถูกแก้ให้ Worker อ่านใหม่ทีละหน้าแล้วดึงรายการอีกครั้ง */
+async function loadPeople(again) {
+  try {
+    let j = await call('/codex/who'); people = j.list; lost(j.missing); if (!j.stale.length) return;
+    if (people.length) { index(); again(); } // แสดงของเดิมไปก่อน
+    const left = [...j.stale]; let bad = 0; await Promise.all([1, 2, 3].map(async () => { while (left.length) try { await call('/codex/who', { id: left.shift() }); } catch { bad++; } }));
+    j = await call('/codex/who'); people = j.list; if (bad) lost(['NPC และองค์กรบางส่วน']);
+  } catch { lost(['NPC และองค์กร']); } finally { peopleOn = true; index(); again(); }
+}
 async function loadWorld() {
   const map = new Promise(ok => { const s = document.createElement('script'); s.src = ATLAS + 'data/places.js?v=5'; s.onload = s.onerror = ok; document.head.append(s); });
-  try { const j = await call('/codex/setting'); world = j.list; missing = j.missing; } catch { missing = ['Deity', 'Land', 'Location']; }
+  try { const j = await call('/codex/setting'); world = j.list; lost(j.missing); } catch { lost(['Deity', 'Land', 'Location']); }
   await map; pins = new Map((window.ATLAS?.places || []).filter(p => p.id && p.w).map(p => [p.id, p.w])); const have = new Set(world.map(w => slug(w.title)));
   world.push(...(window.ATLAS?.places || []).filter(p => !p.id && !have.has(slug(p.n))).map(p => ({ pin: 's:' + slug(p.n), id: '', title: p.n, th: p.th, tag: 'Location', sub: p.c, body: p.d, facts: [], w: p.w })));
   worldOn = true; index();
 }
 
 /* ---------- รูป: รูปที่อัปโหลดต้องส่ง token จึงดึงผ่าน call แล้วค่อยใส่ใน img ---------- */
-// "i:" = รูปที่ DM อัป, "w:" = ภาพในหน้าเทพหรือดินแดนของ Notion (Worker เก็บสำเนาที่ย่อแล้ว), อย่างอื่นคือลิงก์
+// "i:" = รูปที่ DM อัป, "w:" = ภาพในหน้าเทพ ดินแดน หรือ NPC ของ Notion (Worker เก็บสำเนาที่ย่อแล้ว), อย่างอื่นคือลิงก์
 const got = new Map(), pic = (v, small) => { if (!/^[iw]:/.test(v)) return Promise.resolve(v); const k = (v[0] === 'i' ? 'image/' : 'world/') + v.slice(2) + (small ? '?small' : ''); if (!got.has(k)) got.set(k, fresh(v).then(() => call('/codex/' + k)).then(x => x.data).catch(e => { got.delete(k); throw e; })); return got.get(k); };
 /** ภาพจาก Notion ที่ยังไม่เคยเก็บหรือหน้าถูกแก้: ขอไฟล์จริงมาย่อในเครื่องแล้วเก็บให้ทุกคนใช้ ทำทีละ 3 ภาพ ถ้าพลาดใช้ภาพที่เก็บไว้เดิม */
 const line = [null, null, null].map(() => Promise.resolve()); let turn = 0;
 const checked = new Map();
 function fresh(v) {
-  const x = v[0] === 'w' && all.get('n:' + v.slice(2)); if (!x || !x.old) return Promise.resolve();
-  if (!checked.has(v)) { const i = turn++ % line.length; checked.set(v, line[i] = line[i].then(async () => { try { const f = await file(`/codex/world/${x.id}/source`); if (f) await call('/codex/world', { id: x.id, ...await shrink(f) }); } catch { /* ลองใหม่ตอนโหลดหน้าครั้งหน้า */ } })); }
+  const id = v.slice(2), x = v[0] === 'w' && all.get(id.startsWith('e-') ? 'e:' + id.slice(2) : 'n:' + id); if (!x || !x.old) return Promise.resolve();
+  if (!checked.has(v)) { const i = turn++ % line.length; checked.set(v, line[i] = line[i].then(async () => { try { const f = await file(`/codex/world/${id}/source`); if (f) await call('/codex/world', { id, ...await shrink(f) }); } catch { /* ลองใหม่ตอนโหลดหน้าครั้งหน้า */ } })); }
   return checked.get(v);
 }
 async function file(path) { const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + localStorage.getItem('hd_token') } }); if (!r.ok) throw new Error(path); return /^image\//.test(r.headers.get('Content-Type')) ? r.blob() : null; }
@@ -110,8 +120,8 @@ function list() {
   const keep = $('tags').scrollLeft; $('tags').innerHTML = tags.map(t => `<button class="tg ${PIC[t] ? 't-' + t : 'free'}" data-tag="${esc(t)}" aria-pressed="${F.tags.has(t)}">${esc(t)} <small>${n[t] || 0}</small></button>`).join(''); $('tags').scrollLeft = keep;
   const hit = x => (q.length && q.every(w => x.name.includes(w)) ? 0 : 1);
   const l = base.filter(x => [...F.tags].every(t => x.tags.includes(t))).sort((a, b) => hit(a) - hit(b) || (F.sort === 'az' ? 0 : !!a.world - !!b.world || (b.edited || 0) - (a.edited || 0)) || a.title.localeCompare(b.title));
-  const gone = worldOn && F.src !== 'dm' && missing.length ? `<p class="warn">ดึงข้อมูลจาก Notion มาไม่ครบ ขาด ${missing.map(esc).join(', ')} ลองโหลดหน้าใหม่ ถ้ายังไม่ขึ้น ให้เปิดหน้าฐานข้อมูลนั้นใน Notion แล้วเพิ่ม Connection ของ Tally</p>` : '';
-  const none = !worldOn && F.src === 'world' ? 'กำลังดึงข้อมูลจาก Notion…' : F.q || F.tags.size ? 'ไม่เจอโพสต์ที่ตรงกับคำค้นหรือ Tag นี้' : 'ยังไม่มีโพสต์ กด "เขียนโพสต์ใหม่" เพื่อเริ่มจดเรื่องแรก';
+  const gone = worldOn && F.src !== 'dm' && missing.length ? `<p class="warn">ดึงข้อมูลจาก Notion มาไม่ครบ ขาด ${missing.map(esc).join(', ')} ลองโหลดหน้าใหม่ ถ้ายังไม่ขึ้น ให้เปิดหน้านั้นใน Notion แล้วเพิ่ม Connection ของ Tally</p>` : '';
+  const none = !(worldOn && peopleOn) && F.src === 'world' ? 'กำลังดึงข้อมูลจาก Notion…' : F.q || F.tags.size ? 'ไม่เจอโพสต์ที่ตรงกับคำค้นหรือ Tag นี้' : 'ยังไม่มีโพสต์ กด "เขียนโพสต์ใหม่" เพื่อเริ่มจดเรื่องแรก';
   $('list').innerHTML = gone + (l.length ? `<div class="nb-grid">${l.slice(0, F.n).map(card).join('')}</div>${l.length > F.n ? `<button class="nb-more" data-do="more">แสดงเพิ่ม (เหลือ ${l.length - F.n})</button>` : ''}` : `<p class="muted">${none}</p>`);
   wake($('list'));
 }
@@ -208,7 +218,7 @@ function form(was) {
   $('f-main').onclick = $('f-free').onclick = e => { const t = e.target.closest('[data-t]')?.dataset.t; if (!t) return; v.tags = v.tags.includes(t) ? v.tags.filter(x => x !== t) : [...v.tags, t]; tags(); [...$('f-main').children].find(b => b.dataset.t === t)?.focus(); };
   const free = () => { const s = $('f-tag').value.trim().replace(/\s+/g, ' '); err(); if (!s) return true; if (!/^[A-Za-z0-9][A-Za-z0-9 '&-]{0,29}$/.test(s)) { err(MSG.bad_tag); return false; } const t = MAIN.find(m => m.toLowerCase() === s.toLowerCase()) || s; if (!v.tags.some(x => x.toLowerCase() === t.toLowerCase())) v.tags.push(t); $('f-tag').value = ''; tags(); return true; };
   $('f-tag').onkeydown = e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); free(); } };
-  const links = () => { $('f-links').innerHTML = v.links.map(r => `<button type="button" data-r="${r}">${esc(all.get(r)?.title || (worldOn ? 'เรื่องที่ถูกลบแล้ว' : 'กำลังโหลด…'))} ✕</button>`).join(''); keep(); };
+  const links = () => { $('f-links').innerHTML = v.links.map(r => `<button type="button" data-r="${r}">${esc(all.get(r)?.title || (worldOn && peopleOn ? 'เรื่องที่ถูกลบแล้ว' : 'กำลังโหลด…'))} ✕</button>`).join(''); keep(); };
   form.world = links;
   $('f-links').onclick = e => { const r = e.target.closest('[data-r]')?.dataset.r; if (r) { v.links = v.links.filter(x => x !== r); links(); } };
   const find = () => { const q = norm($('f-link').value).split(/\s+/).filter(Boolean), l = q.length ? [...all.values()].filter(x => x.ref !== 'p:' + was?.id && !v.links.includes(x.ref) && q.every(w => x.name.includes(w))).slice(0, 8) : []; $('f-found').innerHTML = l.map(x => `<button type="button" data-r="${x.ref}">${cover(x, true)}<span><b>${esc(x.title)}</b><small>${esc(x.tags.join(', '))}${x.sub ? ' · ' + esc(x.sub) : ''}</small></span></button>`).join('') || (q.length ? '<p class="muted">ไม่เจอเรื่องที่ชื่อตรงกัน</p>' : ''); wake($('f-found')); };
@@ -239,11 +249,11 @@ function zoom(v) { let d = $('zoom'); if (!d) { d = document.createElement('dial
 /* ---------- เส้นทาง ---------- */
 let top0 = 0, was0 = '';
 function route() {
-  const h = location.hash.slice(1), m = /^([pns])-([a-z0-9-]+?)(-edit)?$/.exec(h), x = m && all.get(`${m[1]}:${m[2]}`), to = h === 'new' ? 'new' : m ? 'page' : 'board';
+  const h = location.hash.slice(1), m = /^([pnse])-([a-z0-9-]+?)(-edit)?$/.exec(h), x = m && all.get(`${m[1]}:${m[2]}`), to = h === 'new' ? 'new' : m ? 'page' : 'board';
   if (was0 === 'board' && to !== 'board') top0 = scrollY; was0 = to; here = null;
   if (h === 'new') form(null);
   else if (m && x) { if (m[3] && x.mine) form(x); else page(x); }
-  else if (m && m[1] !== 'p' && !worldOn) { app.innerHTML = '<p class="muted">กำลังดึงข้อมูลจาก Notion…</p>'; }
+  else if (m && m[1] !== 'p' && !(m[1] === 'e' ? peopleOn : worldOn)) { app.innerHTML = '<p class="muted">กำลังดึงข้อมูลจาก Notion…</p>'; }
   else if (m) app.innerHTML = '<a class="back" href="#">◀ กลับไปที่บอร์ด</a><p>ไม่เจอเรื่องนี้ อาจถูกลบไปแล้ว</p>';
   else return board(), scrollTo(0, top0);
   scrollTo(0, 0);
@@ -261,6 +271,7 @@ document.addEventListener('click', e => {
 if (await gate(app, 'สมุดบันทึก DM')) {
   try {
     await load(); addEventListener('hashchange', route); route(); setInterval(sync, 45000); document.addEventListener('visibilitychange', sync);
-    loadWorld().then(() => { if ($('fm')) form.world(); else if ($('list')) list(); else if (!here) route(); else if (!$('add-t')?.value && document.activeElement?.tagName !== 'TEXTAREA') { const y = scrollY; page(all.get(here.ref)); scrollTo(0, y); } });
+    const show = () => { if ($('fm')) form.world(); else if ($('list')) list(); else if (!here) route(); else if (!$('add-t')?.value && document.activeElement?.tagName !== 'TEXTAREA') { const y = scrollY; page(all.get(here.ref) || here); scrollTo(0, y); } };
+    loadWorld().then(show); loadPeople(show);
   } catch (e) { app.innerHTML = '<h1>สมุดบันทึก DM</h1><p class="err" role="alert"></p><button data-site="reload">โหลดหน้าใหม่</button>'; app.querySelector('.err').textContent = e.code === 'network' ? e.message : say(e); }
 }

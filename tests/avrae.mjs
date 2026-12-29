@@ -23,3 +23,11 @@ assert.equal(spellCmd('Lich', sp.list[0], sp, [['Tam', 1]]), '!i rc "Lich" "Fire
 assert.equal(perDay('Legendary Resistance (4/Day, or 5/Day in Lair)'), 4);
 const ch = chunkMultiline(Array.from({ length: 45 }, (_, i) => '!i x ' + i)); assert.deepEqual(ch.map(c => c.split('\n').length - 1), [20, 20, 5]);
 console.log('avrae ผ่านครบ');
+{ // Spell: DC ที่ Stat Block ไม่ได้เขียนไว้คิดจาก Ability, DC แยกตามชุด Spell และชื่อที่มีเครื่องหมายเชิงอรรถ
+  const { spellsOf, spellCmd } = await import('../js/run.js');
+  const m = { cr: '5', int: 16, spellcasting: [{ headerEntries: ['using Intelligence as the spellcasting ability'], will: ['{@spell Bless}{@sup C}', '{@spell Mage Armor}*'] }] }, s = spellsOf(m);
+  if (s.dc !== 14 || s.hit !== 6 || !s.calc || s.list.map(x => x.name).join() !== 'Bless,Mage Armor') throw Error('spell ' + JSON.stringify(s));
+  const t = spellsOf({ cr: '5', spellcasting: [{ headerEntries: ['save DC is 21, and it has +13 to hit with spell attacks'], will: ['Fly'] }, { headerEntries: ['{@dc 15}'], will: ['Bane'] }] });
+  if (!spellCmd('X', t.list[0], t, []).includes('-dc 21 -b 13') || !spellCmd('X', t.list[1], t, []).includes('-dc 15 -b 7')) throw Error('spell dc ' + JSON.stringify(t));
+  console.log('spell ผ่าน');
+}

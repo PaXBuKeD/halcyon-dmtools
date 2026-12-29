@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=9';
-import { rich, inline } from './rich.js?v=9';
-import { actionsOf, clean } from './avrae.js?v=9';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=10';
+import { rich, inline } from './rich.js?v=10';
+import { actionsOf, clean } from './avrae.js?v=10';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -24,18 +24,26 @@ export function rosterOf(enc, byKey, taken = []) {
 /** จำนวนครั้งต่อวันจากชื่อท่า เช่น Legendary Resistance (3/Day, or 4/Day in Lair) */
 export const perDay = name => +(strip(name || '').match(/\((?:[^)]*?)(\d+)\/Day/i)?.[1] || 0);
 /** Spell ของมอน: [{ name, level, note, limit, share }] พร้อม DC และค่าโจมตี */
+const ABN = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
+const spName = t => strip(t.replace(/\{@sup [^{}]*\}/g, '')).replace(/\s*\(.*$/, '').replace(/[\s*†‡]+$/, '').trim(); // ตัดเครื่องหมายเชิงอรรถที่ติดท้ายชื่อ
 export function spellsOf(m) {
-  const out = []; let dc = 0, hit = null;
+  const out = []; let dc = 0, hit = null, calc = false;
   for (const sc of arr(m.spellcasting)) {
-    const h = JSON.stringify(sc.headerEntries || ''); dc = +(h.match(/\{@dc (\d+)/)?.[1] || dc); hit = h.match(/\{@hit ([+-]?\d+)/)?.[1] ?? hit;
-    const add = (v, limit, share, note) => { for (const s of arr(v)) { const t = strip(typeof s === 'string' ? s : s.entry || ''), n = t.replace(/\s*\(.*$/, '').trim(); if (!n) continue; const lv = t.match(/level (\d) version/i)?.[1]; out.push({ name: n, level: lv ? +lv : 0, note: [note, lv && `Level ${lv}`].filter(Boolean).join(' · '), limit, share, by: strip(sc.name || 'Spellcasting') }); } };
+    const h = JSON.stringify(sc.headerEntries || '');
+    const ab = ABIL[ABN.findIndex(a => new RegExp(`(?:using|uses) ${a} as|spellcasting ability is ${a}`, 'i').test(h))] || sc.ability;
+    let d = +(h.match(/\{@dc (\d+)/)?.[1] || h.match(/save DC (?:is |of )?(\d+)/i)?.[1] || 0), b = h.match(/\{@hit ([+-]?\d+)/)?.[1] ?? h.match(/([+-]\d+) to hit with spell/i)?.[1] ?? null;
+    if (!d && typeof m[ab] === 'number') { d = 8 + pbOf(m) + mod(m[ab]); if (!dc) calc = true; } // Stat Block ไม่ได้เขียน DC ไว้: คิดจาก Ability ที่บอกว่าใช้ร่าย
+    if (b == null && d) b = d - 8;
+    if (!dc && d) { dc = d; hit = b; }
+    const mine = d && (d !== dc || +b !== +hit) ? { dc: d, hit: +b } : {};
+    const add = (v, limit, share, note) => { for (const s of arr(v)) { const raw = typeof s === 'string' ? s : s.entry || '', t = strip(raw), n = spName(raw); if (!n) continue; const lv = t.match(/level (\d) version/i)?.[1]; out.push({ ...mine, name: n, level: lv ? +lv : 0, note: [note, lv && `Level ${lv}`].filter(Boolean).join(' · '), limit, share, by: strip(sc.name || 'Spellcasting') }); } };
     add(sc.will, 0, '', '');
     for (const g of ['daily', 'restLong', 'rest']) for (const [k, v] of Object.entries(sc[g] || {})) { const n = parseInt(k), each = /e$/.test(k); add(v, n, each ? '' : `${sc.name}|${g}${k}`, `${n}/${g === 'daily' ? 'Day' : g === 'rest' ? 'Rest' : 'Long Rest'}${each && arr(v).length > 1 ? ' อย่างละ' : arr(v).length > 1 ? ' รวมกัน' : ''}`); }
     for (const [k, v] of Object.entries(sc.recharge || {})) add(v, -parseInt(k), '', `Recharge ${k}${+k < 6 ? '–6' : ''}`);
-    for (const v of Object.values(sc.legendary || {})) for (const x of arr(v)) { const n = strip(typeof x === 'string' ? x : x.entry || '').replace(/\s*\(.*$/, '').trim(); if (n) out.push({ name: n, level: 0, note: `Legendary Action: ${strip(sc.name || '')}`, limit: 0, share: '', la: true }); }
+    for (const v of Object.values(sc.legendary || {})) for (const x of arr(v)) { const n = spName(typeof x === 'string' ? x : x.entry || ''); if (n) out.push({ ...mine, name: n, level: 0, note: `Legendary Action: ${strip(sc.name || '')}`, limit: 0, share: '', la: true }); }
     for (const lv of Object.values(sc.spells || {})) add(lv.spells, 0, '', '');
   }
-  const seen = new Set(); return { dc, hit: hit == null ? (dc ? dc - 8 : null) : +hit, list: out.filter(s => { const k = s.name + (s.la ? '|la' : ''); return !seen.has(k) && seen.add(k); }) };
+  const seen = new Set(); return { dc, calc, hit: hit == null ? null : +hit, list: out.filter(s => { const k = s.name + (s.la ? '|la' : ''); return !seen.has(k) && seen.add(k); }) };
 }
 /** คำสั่งใช้ท่า: เป้า = [[ชื่อ, 1 หรือ 2 (ผ่าน Save)]] */
 export function attackCmd(name, a, targets, { adv = '', times = 1 } = {}) {
@@ -48,7 +56,7 @@ export function attackCmd(name, a, targets, { adv = '', times = 1 } = {}) {
   return [`!i aoo ${q(name)} ${q(a.av)}`, a.kind === 'attack' && adv, a.kind === 'attack' && times > 1 && `-rr ${times}`, ...t].filter(Boolean).join(' ');
 }
 export const saveCmd = (a, targets) => targets.length ? lines(targets.map(([n]) => `!i os ${q(n)} ${a.save.toLowerCase()} -dc ${a.dc}`)) : '';
-export const spellCmd = (name, s, sp, targets) => [`!i rc ${q(name)} ${q(s.name)} -i`, s.level && `-l ${s.level}`, sp.dc && `-dc ${sp.dc}`, sp.hit != null && `-b ${sp.hit}`, ...targets.map(([n]) => `-t ${q(n)}`)].filter(Boolean).join(' ');
+export const spellCmd = (name, s, sp, targets) => [`!i rc ${q(name)} ${q(s.name)} -i`, s.level && `-l ${s.level}`, (s.dc || sp.dc) && `-dc ${s.dc || sp.dc}`, (s.hit ?? sp.hit) != null && `-b ${s.hit ?? sp.hit}`, ...targets.map(([n]) => `-t ${q(n)}`)].filter(Boolean).join(' ');
 
 export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
   let st = { mons: [], cur: '', tg: {}, adv: '', times: 1, ...ls.get('run', {}) }, loading = true, msg = '';
@@ -89,13 +97,15 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
       <p class="muted">กดชื่อ 1 ครั้ง = เป้า, 2 ครั้ง = ผ่าน Save (โดนครึ่งหรือไม่โดนตามท่า), 3 ครั้ง = เอาออก</p></div>
     ${multi ? `<div class="multi prose">${rich({ name: 'Multiattack', entries: multi.entries })}</div>` : ''}
     ${G.map(([g, t]) => { const l = acts.filter(a => a.group === g && a.kind !== 'multi'); return l.length ? `<h3>${t}</h3>${l.map(a => card(c, m, a)).join('')}` : ''; }).join('')}
-    ${sp.list.length ? `<h3>Spell</h3><p class="muted">${[sp.dc && `Save DC ${sp.dc}`, sp.hit != null && `โจมตี ${sgn(sp.hit)}`].filter(Boolean).join(' · ')}</p><div class="spl">${sp.list.map(s => { const k = 's:' + (s.share || s.name), n = s.limit < 0 ? 1 : s.limit; return `<div class="${n && (c.used[k] || 0) >= n ? 'spent' : ''}"><span>${inline(`{@spell ${s.name}}`)} <span class="muted">${esc(s.note)}</span></span>${n ? pips(k, n, c, '') : ''}${copy(spellCmd(c.name, s, sp, tg), 'คัดลอก', n ? [k, n] : s.la && c.la ? ['la', c.la] : null)}</div>`; }).join('')}</div>` : ''}
+    ${sp.list.length ? `<h3>Spell</h3><p class="muted">${[sp.dc && `Save DC ${sp.dc}`, sp.hit != null && `โจมตี ${sgn(sp.hit)}`, sp.calc && 'คิดจาก Stat เพราะ Stat Block ไม่ได้เขียนไว้'].filter(Boolean).join(' · ')}</p><div class="spl">${sp.list.map(s => { const k = 's:' + (s.share || s.name), n = s.limit < 0 ? 1 : s.limit; return `<div class="${n && (c.used[k] || 0) >= n ? 'spent' : ''}"><span>${inline(`{@spell ${s.name}}`)} <span class="muted">${esc([s.note, s.dc && `DC ${s.dc}`].filter(Boolean).join(' · '))}</span></span>${n ? pips(k, n, c, '') : ''}${copy(spellCmd(c.name, s, sp, tg), 'คัดลอก', n ? [k, n] : s.la && c.la ? ['la', c.la] : null)}</div>`; }).join('')}</div>` : ''}
     ${m.trait?.length ? `<h3>Trait</h3>${`<div class="prose">${m.trait.map(t => rich({ name: strip(t.name || ''), entries: t.entries })).join('')}</div>`}` : ''}
     <p class="muted">${esc(sensesText(m))} · ภาษา ${esc(langText(m) || '—')}</p>
-    <details class="card"><summary><b>แก้ HP และ Condition ใน Avrae</b></summary><div class="row" style="margin-top:10px"><label class="row">HP <input id="rHp" type="number" placeholder="-7"></label><button data-do="hp">คัดลอก</button>
+    <details class="card"${fixOpen ? ' open' : ''}><summary><b>แก้ HP และ Condition ใน Avrae</b></summary><div class="row" style="margin-top:10px"><label class="row">HP <input id="rHp" type="number" placeholder="-7"></label><button data-do="hp">คัดลอก</button>
       <select id="rCond" aria-label="Condition">${CONDS.map(x => `<option>${x}</option>`).join('')}</select><button data-do="cond">คัดลอกใส่</button><button data-do="uncond">คัดลอกเอาออก</button>${copy(`!i remove ${nm}`, 'เอาออกจาก Combat')}</div></details>`;
   }
+  let fixOpen = false; const same = (a, b) => a.tagName === b.tagName && a.id === b.id && ['mon', 'tg', 'pip', 'i', 'delpc', 'do', 'cp'].every(k => a.dataset[k] === b.dataset[k]);
   function draw() {
+    const was = box.contains(document.activeElement) ? document.activeElement : null, cond = box.querySelector('#rCond')?.value; fixOpen = !!box.querySelector('details.card')?.open; // วาดใหม่แล้วโฟกัสกับกล่องที่เปิดอยู่ต้องไม่หาย
     cmds = []; uses = []; const c = cur(); if (c) st.cur = c.id;
     const live = st.mons.filter(x => !x.dead).length;
     box.innerHTML = !st.mons.length ? '<div class="card" style="max-width:640px"><h2>ยังไม่มีมอน</h2><p>จัดมอนที่ Encounter Builder หรือสุ่ม Encounter แล้วกด "ไปหน้าคุมมอน" หน้านี้จะแสดง Stat ท่า และปุ่มคัดลอกคำสั่ง Avrae ของมอนแต่ละตัว</p><p class="row"><a class="btn pri" href="#enc">Encounter Builder</a><a class="btn" href="#rand">สุ่ม Encounter</a></p></div>'
@@ -103,6 +113,8 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
       <div class="card stack"><h3>Avrae</h3><div class="row">${copy('!i next', 'ตาถัดไป')}${copy('!i list', 'ดูลำดับ')}${copy('!i end', 'จบ Combat')}</div><p class="muted">Init และ HP ดูใน Avrae</p></div>
       <div class="card stack"><h3>ปาร์ตี้</h3><div class="row">${pcs().map(p => `<span class="pc">${esc(p.name)} <button data-delpc="${esc(p.name)}" aria-label="เอา ${esc(p.name)} ออก">✕</button></span>`).join('')}</div><form id="rPc" class="row"><input id="rPcN" list="pcList" placeholder="ชื่อ Player ใน Avrae" aria-label="ชื่อ Player ใน Avrae" autocomplete="off"><button>เพิ่ม</button></form></div>
       <button data-do="clear">ล้างหน้านี้</button></div><div class="run-r">${detail(c)}</div></div>`;
+    if (cond && box.querySelector('#rCond')) box.querySelector('#rCond').value = cond;
+    if (was) [...box.querySelectorAll('button,input,select')].find(x => same(x, was))?.focus({ preventScroll: true });
   }
   const put = async (t, b, use) => { try { await navigator.clipboard.writeText(t); } catch { const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); }
     if (use) { const c = cur(); c.used[use[0]] = Math.min(use[1], (c.used[use[0]] || 0) + 1); save(); }

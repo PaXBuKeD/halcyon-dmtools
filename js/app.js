@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=9';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=9';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=9';
-import { npcNames, TIERS } from './screen.js?v=9';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=9';
-import { regionPool, generate, swap } from './random.js?v=9';
-import { runPage, rosterOf } from './run.js?v=9';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=10';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=10';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=10';
+import { npcNames, TIERS } from './screen.js?v=10';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=10';
+import { regionPool, generate, swap } from './random.js?v=10';
+import { runPage, rosterOf } from './run.js?v=10';
 import { ready, call } from './shell.js?v=7';
-import { lookupPages, items as loadItems } from './lookup.js?v=9';
-import { rich, inline } from './rich.js?v=9';
+import { lookupPages, items as loadItems } from './lookup.js?v=10';
+import { rich, inline } from './rich.js?v=10';
 
 {
 const $ = s => document.querySelector(s);
@@ -142,7 +142,7 @@ function filtered() {
 function renderList() {
   const all = filtered(); const list = all.slice(0, 300);
   $('#mcount').textContent = `${fmt(all.length)} ตัว${all.length > 300 ? ' (แสดง 300 ตัวแรก ค้นให้แคบลง)' : ''}`;
-  $('#mlist').innerHTML = list.map(m => `<div class="mrow"><div><div class="n" data-sb="${esc(keyOf(m))}">${esc(m.name)}</div>
+  $('#mlist').innerHTML = list.map(m => `<div class="mrow"><div><div class="n" role="button" tabindex="0" data-sb="${esc(keyOf(m))}">${esc(m.name)}</div>
     <div class="s">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}${m._kind === 'brew' ? ' <span class="tag hb">HB</span>' : ''}</div></div>
     <div class="s" style="text-align:right">CR ${esc(crStr(m))}<br>${fmt(xpOf(m))} XP</div><button data-add="${esc(keyOf(m))}" aria-label="เพิ่ม">+</button></div>`).join('');
 }
@@ -150,6 +150,8 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'); if (a) return addEnc(a.dataset.add);
   const s = e.target.closest('[data-sb]'); if (s) return openSB(s.dataset.sb);
 });
+
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const s = e.target.closest('[role=button][data-sb]'); if (s) { e.preventDefault(); openSB(s.dataset.sb); } });
 
 /* ---------- Stat block ---------- */
 let sbKey = null;
@@ -300,7 +302,7 @@ function renderRandOut(reg) {
     <dt>เวลา</dt><dd>${esc(scene.time)} <button data-rs="time" title="สุ่มใหม่">🎲</button></dd>
     <dt>อากาศ</dt><dd>${esc(scene.weather)} <button data-rs="weather" title="สุ่มใหม่">🎲</button></dd></dl>
     <p class="muted">ผลของอากาศเป็นข้อเสนอให้ DM เลือกใช้ ไม่ใช่กฎบังคับ</p>
-    <div>${res.groups.map((g, i) => `<div class="mrow"><div><span class="n" data-sb="${esc(keyOf(g.m))}">${g.count}× ${esc(g.m.name)}</span><div class="s">${esc(typeOf(g.m))} · ${esc(srcName[g.m._from] || g.m.source)}</div></div><div class="s" style="text-align:right">CR ${esc(crStr(g.m))}<br>${fmt(xpOf(g.m) * g.count)} XP</div><button data-swap="${i}" title="เปลี่ยนตัวนี้ ตัวอื่นคงเดิม" aria-label="สุ่มเปลี่ยน ${esc(g.m.name)}">🎲</button></div>`).join('')}</div>
+    <div>${res.groups.map((g, i) => `<div class="mrow"><div><span class="n" role="button" tabindex="0" data-sb="${esc(keyOf(g.m))}">${g.count}× ${esc(g.m.name)}</span><div class="s">${esc(typeOf(g.m))} · ${esc(srcName[g.m._from] || g.m.source)}</div></div><div class="s" style="text-align:right">CR ${esc(crStr(g.m))}<br>${fmt(xpOf(g.m) * g.count)} XP</div><button data-swap="${i}" title="เปลี่ยนตัวนี้ ตัวอื่นคงเดิม" aria-label="สุ่มเปลี่ยน ${esc(g.m.name)}">🎲</button></div>`).join('')}</div>
     <p><b>${fmt(res.total)} XP</b> / งบ ${names[diff]} ${fmt(bud[diff])} XP ${res.inRange ? '' : '<span class="warn">· หามอนให้ลงช่วงนี้พอดีไม่ได้ ใช้ผลที่ใกล้ที่สุด</span>'}</p>
     ${L.msg ? `<p class="warn" role="status">${esc(L.msg)}</p>` : ''}<div class="row"><button id="rUse" class="pri">ใช้ Encounter นี้ → คำสั่ง Avrae</button><button id="rAgain">สุ่มมอนใหม่</button></div>`;
 }

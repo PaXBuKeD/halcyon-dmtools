@@ -1,5 +1,5 @@
 // แปลงข้อความในหนังสือเป็น HTML ที่อ่านง่าย: แยกย่อหน้า หัวข้อ รายการ ตาราง และทำชื่อ Condition, Spell, กฎ ให้กดดูได้ (data-ref)
-import { esc, tag } from './render.js?v=9';
+import { esc, tag } from './render.js?v=10';
 
 const REF = { condition: 'rule', status: 'rule', disease: 'rule', action: 'rule', variantrule: 'rule', hazard: 'rule', spell: 'spell', item: 'item' };
 const DICE = new Set(['damage', 'dice', 'd20', 'hit', 'dc', 'scaledice', 'scaledamage', 'recharge', 'chance', 'autodice']);

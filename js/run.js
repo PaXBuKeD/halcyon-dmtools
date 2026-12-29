@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=8';
-import { rich, inline } from './rich.js?v=8';
-import { actionsOf, clean } from './avrae.js?v=8';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=9';
+import { rich, inline } from './rich.js?v=9';
+import { actionsOf, clean } from './avrae.js?v=9';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -59,12 +59,12 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
   const pips = (k, n, c, label) => { const u = c.used[k] || 0; return `<span class="use"><span>${esc(label)}</span>${Array.from({ length: n }, (_, i) => `<button class="pip ${i < n - u ? 'on' : ''}" data-pip="${esc(k)}" data-n="${n}" data-i="${i}" aria-label="${esc(label)} ${i < n - u ? 'ยังเหลือ กดเพื่อใช้' : 'ใช้แล้ว กดเพื่อคืน'}"></button>`).join('')}</span>`; };
 
   function card(c, m, a) {
-    const tg = targets(), re = a.recharge, day = a.day, k = `a:${a.group}:${a.name}`;
+    const tg = targets(), re = a.recharge, day = a.day, k = `a:${a.group}:${a.use || a.name}`;
     const spent = (re && c.used[k]) || (day && (c.used[k] || 0) >= day), use = re || day ? [k, re ? 1 : day] : a.group === 'LA' && c.la ? ['la', c.la] : a.group === 'R' ? ['re', 1] : null;
     const btn = !a.dmg ? a.kind === 'attack' ? copy(`${attackCmd(c.name, { ...a, av: a.name }, [], st)} custom -b ${a.hit}${tg.map(([n]) => ` -t ${q(n)}`).join('')}`, 'คัดลอกทอยโจมตี', use, { cls: 'pri' }) : '' : a.kind === 'save' ? copy(saveCmd(a, tg), tg.length > 1 ? `ให้ทุกเป้าทอย ${a.save} Save` : `ทอย ${a.save} Save`) + copy(attackCmd(c.name, a, tg, st), 'ใส่ Damage', use, { cls: 'pri' })
       : copy(attackCmd(c.name, a, tg, st), 'คัดลอกคำสั่ง', use, { cls: 'pri' });
     const only = !a.dmg && a.kind === 'save' ? copy(saveCmd(a, tg), `ทอย ${a.save} Save`) : '';
-    return `<article class="act ${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><div class="prose">${rich(a.entries)}</div>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
+    return `<article class="act ${a.sub ? 'sub ' : ''}${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${a.sub ? '' : re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><div class="prose">${rich(a.entries)}</div>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
   }
   function detail(c) {
     const m = monster(c.key); if (!m) return `<div class="card"><h2>${esc(c.name)}</h2><p>${loading ? 'กำลังโหลดข้อมูลมอน…' : 'ไม่มีมอนตัวนี้ในแหล่งข้อมูลที่เปิดไว้ เปิดเล่มนั้นที่หน้าแหล่งข้อมูลมอน'}</p></div>`;
@@ -116,7 +116,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
     else if (d.delpc) { delPc(d.delpc); delete st.tg[d.delpc]; }
     else if (d.do === 'turn') {
       const m = monster(c.key), out = []; delete c.used.re; delete c.used.la;
-      if (m) { const re = [...actionsOf(m).filter(a => a.recharge).map(a => [`a:${a.group}:${a.name}`, a.title, a.recharge]), ...spellsOf(m).list.filter(s => s.limit < 0).map(s => ['s:' + s.name, s.name, String(-s.limit)])];
+      if (m) { const re = [...actionsOf(m).filter(a => a.recharge && !a.sub).map(a => [`a:${a.group}:${a.name}`, a.title, a.recharge]), ...spellsOf(m).list.filter(s => s.limit < 0).map(s => ['s:' + s.name, s.name, String(-s.limit)])];
         for (const [k, t, r] of re) if (c.used[k]) { const x = 1 + Math.floor(Math.random() * 6); if (x >= parseInt(r)) delete c.used[k]; out.push(`${t} ทอยได้ ${x} ${x >= parseInt(r) ? 'กลับมาใช้ได้' : 'ยังใช้ไม่ได้'}`); } }
       msg = ['คืน Reaction' + (c.la ? ' และ Legendary Action' : '') + ' แล้ว', ...out].join(' · ');
     } else if (d.do === 'dead') { c.dead = !c.dead; msg = ''; if (c.dead) { const n = st.mons.find(x => !x.dead); if (n) st.cur = n.id; } }

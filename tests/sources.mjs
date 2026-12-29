@@ -19,3 +19,11 @@ console.log('sources ผ่านครบ');
   assert.equal(a('{@actSave dex} {@dc 12}. {@actSaveFail} regains 9 ({@damage 2d8}) Hit Points.').dmg, '');
   const l = buildCommands({ name: 'M', cr: '1/4 or so', str: { special: 'x' }, dex: 12, hp: { special: '20 + x' }, ac: [12] }).lines[0]; assert(!/NaN|object/.test(l), l);
   console.log('คำสั่งมอนแปลก ผ่านครบ'); }
+{ // ท่าที่มีหลาย Save แยกเป็นท่าย่อย / สุ่มเปลี่ยนมอนทีละตัว
+  const { actionsOf } = await import('../js/avrae.js'), { strip, xpOf } = await import('../js/render.js'), { swap } = await import('../js/random.js'), ray = (name, t) => ({ type: 'item', name, entries: [t] });
+  const l = actionsOf({ action: [{ name: 'Eye Rays {@recharge 5}', entries: ['intro', { type: 'list', items: [ray('1: Fear Ray', '{@actSave wis} {@dc 16}. {@actSaveFail} 14 ({@damage 4d6}) Psychic damage. {@actSaveSuccess} Half damage.'), ray('2: Sleep Ray', '{@actSave con} {@dc 15}. {@actSaveFail} asleep.'), ray('3: Nothing', 'no effect')] }] }] });
+  assert.deepEqual(l.map(a => [a.name, a.save, a.dc, a.dmg, a.use]), [['Eye Rays (R5-6)', undefined, undefined, undefined, undefined], ['Fear Ray', 'WIS', 16, '4d6[psychic]', 'Eye Rays (R5-6)'], ['Sleep Ray', 'CON', 15, '', 'Eye Rays (R5-6)']]); assert.match(l[0].full, /no effect/);
+  assert.equal(strip('{@actSaveFail 1} {@actSaveFailBy 5}'), 'First Failure: Failure by 5 or More:');
+  const M = (name, cr) => ({ name, cr, type: 'beast' }), pool = [M('a', '1'), M('b', '1/2'), M('c', '1/4'), M('d', '2')], g = [{ m: pool[0], count: 1 }, { m: pool[2], count: 1 }], o = { budget: [200, 300, 400], diff: 1, chars: 4, maxLv: 1 };
+  for (let i = 0; i < 100; i++) { const r = swap(g, 0, pool, {}, o); assert.equal(r.groups[1], g[1]); assert.notEqual(r.groups[0].m, g[0].m); assert(r.total > 200 && r.total <= 300 && r.total === r.groups.reduce((s, x) => s + xpOf(x.m) * x.count, 0)); } assert.equal(swap(g, 0, pool.slice(0, 1), {}, o), null);
+  console.log('ท่าย่อยและเปลี่ยนมอน ผ่านครบ'); }

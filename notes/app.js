@@ -29,8 +29,20 @@ function index() {
   all = new Map([...posts.map(p => item('p:' + p.id, p, {})), ...world.map(w => item(w.pin || 'n:' + w.id, w, { world: true, tags: [w.tag], imgs: w.img ? [w.img] : [], links: w.land ? ['n:' + w.land] : [], w: w.w === false ? null : w.w || pins.get(w.id) || null }))]);
 }
 const linkOf = ref => '#' + ref.replace(':', '-');
+let raw = '';
 async function load() {
-  const j = await call('/codex'); posts = j.posts; adds = j.adds; index();
+  const j = await call('/codex'); raw = JSON.stringify(j); posts = j.posts; adds = j.adds; index();
+}
+/** ดึงของใหม่จาก DM คนอื่น ถ้ากำลังพิมพ์หรือเปิดฟอร์มอยู่ รอรอบหน้า ไม่แทรก */
+const typing = () => !!$('fm') || !!$('add-t')?.value || !!document.querySelector('.add form') || !!$('add-p')?.querySelector('figure') || /TEXTAREA|INPUT/.test(document.activeElement?.tagName) && !$('list');
+let syncing = false;
+async function sync() {
+  if (syncing || document.hidden || typing()) return; syncing = true; const p = posts, a = adds;
+  try {
+    const j = await call('/codex'), t = JSON.stringify(j); if (t === raw || typing() || posts !== p || adds !== a) return;
+    raw = t; posts = j.posts; adds = j.adds; index(); const y = scrollY;
+    if ($('list')) list(); else if (here) { const x = all.get(here.ref); if (x) page(x); else { toast('โพสต์นี้ถูกลบไปแล้ว'); location.hash = ''; return; } } scrollTo(0, y);
+  } catch { /* เน็ตหลุดชั่วคราว ลองใหม่รอบหน้า */ } finally { syncing = false; }
 }
 async function loadWorld() {
   const map = new Promise(ok => { const s = document.createElement('script'); s.src = ATLAS + 'data/places.js?v=5'; s.onload = s.onerror = ok; document.head.append(s); });
@@ -243,7 +255,7 @@ document.addEventListener('click', e => {
 
 if (await gate(app, 'สมุดบันทึก DM')) {
   try {
-    await load(); addEventListener('hashchange', route); route();
+    await load(); addEventListener('hashchange', route); route(); setInterval(sync, 45000); document.addEventListener('visibilitychange', sync);
     loadWorld().then(() => { if ($('fm')) form.world(); else if ($('list')) list(); else if (!here) route(); else if (!$('add-t')?.value && document.activeElement?.tagName !== 'TEXTAREA') { const y = scrollY; page(all.get(here.ref)); scrollTo(0, y); } });
   } catch (e) { app.innerHTML = '<h1>สมุดบันทึก DM</h1><p class="err" role="alert"></p><button data-site="reload">โหลดหน้าใหม่</button>'; app.querySelector('.err').textContent = e.code === 'network' ? e.message : say(e); }
 }

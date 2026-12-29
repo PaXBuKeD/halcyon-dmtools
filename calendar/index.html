@@ -58,13 +58,13 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
     <button id="today">สัปดาห์นี้</button>
     <button id="next">ถัดไป ▶</button>
     <span id="range"></span>
-    <label class="me" id="meBox" hidden>ฉันคือ <select id="who"><option value="">— ดูอย่างเดียว —</option></select></label>
+    <div class="me" id="meBox" hidden><span id="meIs" hidden>คุณคือ <b id="meName"></b></span><button id="meEdit" hidden>เปลี่ยน</button><label id="mePick">ฉันคือ <select id="who"></select></label></div>
   </div>
 </header>
 <main>
   <p id="msg" role="status">กำลังโหลด…</p>
   <div id="login" class="login" hidden><button class="pri" data-site="login">เข้าสู่ระบบด้วย Discord</button><span id="loginWhy">สำหรับ DM เพื่อลงวันว่าง</span></div>
-  <p id="dmHint" class="muted" hidden>เลือกชื่อตัวเองที่ “ฉันคือ” แล้วกดช่วงที่ว่าง</p>
+  <div id="dmHint" class="row" style="margin:0 0 12px" hidden><button id="copyWeek" hidden>คัดลอกวันว่างจากสัปดาห์ก่อน</button><span id="hintText" class="muted"></span></div>
   <div class="days" id="days"></div>
 
   <div class="cols">
@@ -89,14 +89,14 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const DN=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
 const MN=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
 const SL=[['m','เช้า'],['a','บ่าย'],['e','ค่ำ']];
-const ERR={login:'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบใหม่แล้วกดอีกครั้ง',forbidden:'บัญชีนี้ไม่มี role Halcyon DM',no_dm:'ไม่พบชื่อ DM นี้ ลองโหลดหน้าใหม่',empty_name:'ยังไม่ได้ใส่ชื่อ',calendar_access:'Tally เปิด Sheet ปฏิทินไม่ได้ แจ้ง Pax',google_busy:'มีคนใช้พร้อมกันเยอะ รอสักครู่แล้วลองใหม่'};
+const ERR={login:'หมดเวลาเข้าสู่ระบบ เข้าสู่ระบบใหม่แล้วกดอีกครั้ง',forbidden:'บัญชีนี้ไม่มี role Halcyon DM',no_dm:'ไม่พบชื่อ DM นี้ ลองโหลดหน้าใหม่',empty_name:'ยังไม่ได้ใส่ชื่อ',calendar_access:'Tally เปิด Sheet ปฏิทินไม่ได้ แจ้ง Pax',dm_taken:'ชื่อนี้ผูกกับบัญชี Discord อื่นแล้ว',google_busy:'มีคนใช้พร้อมกันเยอะ รอสักครู่แล้วลองใหม่'};
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 
-let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),user=null,dm=false,busy=0,reqId=0,got=''; // got = สัปดาห์ที่โหลดมาแล้ว ยังไม่โหลดห้ามกดลง เพราะการบันทึกส่งทั้งสัปดาห์ จะไปลบวันที่ลงไว้เดิม
+let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),picking=false,user=null,dm=false,busy=0,reqId=0,got=''; // got = สัปดาห์ที่โหลดมาแล้ว ยังไม่โหลดห้ามกดลง เพราะการบันทึกส่งทั้งสัปดาห์ จะไปลบวันที่ลงไว้เดิม
 
 const days=()=>[...Array(7)].map((_,i)=>addD(wk,i));
 const avail=(id,dk,s)=>(slots[id]?.[dk]||[]).includes(s);
@@ -114,6 +114,10 @@ function render(){
       (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}"${got===key(wk)?'':' disabled'}>${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
   $('disc').value=discord();
   $('login').hidden=dm;$('dmHint').hidden=!dm;$('dmBox').hidden=!dm;$('meBox').hidden=!dm;
+  const mine=dms.find(d=>d.id===me),pick=!mine||picking;
+  $('meIs').hidden=$('meEdit').hidden=pick;$('mePick').hidden=!pick;$('meName').textContent=mine?.name||'';
+  $('copyWeek').hidden=!mine;$('copyWeek').disabled=got!==key(wk);
+  $('hintText').textContent=mine?'กดช่วงที่ว่าง ระบบบันทึกให้ทันที':'เลือกชื่อตัวเองที่ “ฉันคือ” ครั้งเดียว ระบบจะจำไว้กับบัญชี Discord';
 }
 
 function discord(){
@@ -129,14 +133,14 @@ function discord(){
 
 function renderDms(){
   const sel=$('who');
-  sel.innerHTML='<option value="">— ดูอย่างเดียว —</option>'+dms.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+  sel.innerHTML='<option value="">— เลือกชื่อ —</option>'+dms.map(d=>`<option value="${esc(d.id)}"${d.linked&&d.id!==me?' disabled':''}>${esc(d.name)}${d.linked&&d.id!==me?' (มีเจ้าของแล้ว)':''}</option>`).join('');
   sel.value=dms.some(d=>d.id===me)?me:'';
   if(!document.activeElement?.closest?.('#dmList'))
     $('dmList').innerHTML=dms.map(d=>`<div class="dm"><input value="${esc(d.name)}" data-id="${esc(d.id)}" maxlength="40" aria-label="ชื่อ DM"><button class="del" data-id="${esc(d.id)}">ลบ</button></div>`).join('')||'<p class="muted">ยังไม่มีรายชื่อ DM</p>';
 }
 
 function apply(r){
-  dms=r.dms||[];
+  dms=r.dms||[];if(r.me!==undefined)me=r.me; // Worker จำว่าบัญชี Discord นี้คือ DM คนไหน
   if(r.week===key(wk)){slots=r.slots||{};got=r.week}
   renderDms();render();
 }
@@ -180,7 +184,17 @@ function toggle(dk,s){
 }
 
 $('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)toggle(b.dataset.d,b.dataset.s)});
-$('who').addEventListener('change',e=>{me=e.target.value;ls.set('dmcal-me',me);render()});
+$('who').addEventListener('change',e=>{const id=e.target.value;if(!id)return;picking=false;say('กำลังบันทึก…');post({act:'me',id},'จำชื่อไว้กับบัญชี Discord แล้ว')});
+$('meEdit').onclick=()=>{picking=true;render();$('who').focus()};
+// เติมจากสัปดาห์ก่อนโดยไม่ลบช่วงที่ลงไว้แล้ว และข้ามวันที่ผ่านมาแล้ว
+$('copyWeek').onclick=async()=>{const to=key(wk),id=me,tk=key(new Date());$('copyWeek').disabled=true;say('กำลังอ่านสัปดาห์ก่อน…');
+  try{const r=await call('/calendar?week='+key(addD(wk,-7)));if(to!==key(wk)||id!==me||got!==to)return;
+    const was=r.slots?.[id]||{},cur={...(slots[id]||{})};let n=0;
+    for(const d of days()){const dk=key(d),old=was[key(addD(d,-7))]||[];if(dk<tk||!old.length)continue;
+      const all=SL.map(x=>x[0]).filter(x=>old.includes(x)||(cur[dk]||[]).includes(x));n+=all.length-(cur[dk]||[]).length;cur[dk]=all}
+    if(!n){say(Object.keys(was).length?'ไม่มีช่วงใหม่ให้เติม':'สัปดาห์ก่อนไม่ได้ลงวันว่างไว้');return}
+    slots[id]=cur;render();say('กำลังบันทึก…');post({act:'slots',id,s:cur},'เติมจากสัปดาห์ก่อนแล้ว '+n+' ช่วง')
+  }catch(e){say(ERR[e.code]||'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง',true)}finally{$('copyWeek').disabled=got!==key(wk)}};
 const go=w=>{wk=w;slots={};got='';render();load()};
 $('prev').onclick=()=>go(addD(wk,-7));
 $('next').onclick=()=>go(addD(wk,7));

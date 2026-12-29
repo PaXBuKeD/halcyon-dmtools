@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=8';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=8';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=8';
-import { npcNames, TIERS } from './screen.js?v=8';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=8';
-import { regionPool, generate } from './random.js?v=8';
-import { runPage, rosterOf } from './run.js?v=8';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=9';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=9';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=9';
+import { npcNames, TIERS } from './screen.js?v=9';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=9';
+import { regionPool, generate, swap } from './random.js?v=9';
+import { runPage, rosterOf } from './run.js?v=9';
 import { ready, call } from './shell.js?v=6';
-import { lookupPages, items as loadItems } from './lookup.js?v=8';
-import { rich, inline } from './rich.js?v=8';
+import { lookupPages, items as loadItems } from './lookup.js?v=9';
+import { rich, inline } from './rich.js?v=9';
 
 {
 const $ = s => document.querySelector(s);
@@ -300,12 +300,14 @@ function renderRandOut(reg) {
     <dt>เวลา</dt><dd>${esc(scene.time)} <button data-rs="time" title="สุ่มใหม่">🎲</button></dd>
     <dt>อากาศ</dt><dd>${esc(scene.weather)} <button data-rs="weather" title="สุ่มใหม่">🎲</button></dd></dl>
     <p class="muted">ผลของอากาศเป็นข้อเสนอให้ DM เลือกใช้ ไม่ใช่กฎบังคับ</p>
-    <div>${res.groups.map(g => `<div class="mrow"><div><span class="n" data-sb="${esc(keyOf(g.m))}">${g.count}× ${esc(g.m.name)}</span><div class="s">${esc(typeOf(g.m))} · ${esc(srcName[g.m._from] || g.m.source)}</div></div><div class="s" style="text-align:right">CR ${esc(crStr(g.m))}<br>${fmt(xpOf(g.m) * g.count)} XP</div><span></span></div>`).join('')}</div>
+    <div>${res.groups.map((g, i) => `<div class="mrow"><div><span class="n" data-sb="${esc(keyOf(g.m))}">${g.count}× ${esc(g.m.name)}</span><div class="s">${esc(typeOf(g.m))} · ${esc(srcName[g.m._from] || g.m.source)}</div></div><div class="s" style="text-align:right">CR ${esc(crStr(g.m))}<br>${fmt(xpOf(g.m) * g.count)} XP</div><button data-swap="${i}" title="เปลี่ยนตัวนี้ ตัวอื่นคงเดิม" aria-label="สุ่มเปลี่ยน ${esc(g.m.name)}">🎲</button></div>`).join('')}</div>
     <p><b>${fmt(res.total)} XP</b> / งบ ${names[diff]} ${fmt(bud[diff])} XP ${res.inRange ? '' : '<span class="warn">· หามอนให้ลงช่วงนี้พอดีไม่ได้ ใช้ผลที่ใกล้ที่สุด</span>'}</p>
-    <div class="row"><button id="rUse" class="pri">ใช้ Encounter นี้ → คำสั่ง Avrae</button><button id="rAgain">สุ่มมอนใหม่</button></div>`;
+    ${L.msg ? `<p class="warn" role="status">${esc(L.msg)}</p>` : ''}<div class="row"><button id="rUse" class="pri">ใช้ Encounter นี้ → คำสั่ง Avrae</button><button id="rAgain">สุ่มมอนใหม่</button></div>`;
 }
 $('#rOut').addEventListener('click', e => {
   const L = rState.last; if (!L) return;
+  const sw = e.target.closest('[data-swap]');
+  if (sw) { const i = +sw.dataset.swap, { bud, chars, maxLv } = partyInfo(), x = swap(L.res.groups, i, regionPool(B.list, L.reg, rOpts()), L.reg, { budget: bud, diff: L.diff, chars, maxLv }); if (x) L.res = x; L.msg = x ? '' : `ไม่มีมอนอื่นในถิ่นนี้ที่แทน ${L.res.groups[i].m.name} แล้วยังลงงบพอดี`; renderRandOut(); $(`#rOut [data-swap="${i}"]`)?.focus(); return; }
   const rs = e.target.closest('[data-rs]');
   if (rs) { const k = rs.dataset.rs; L.scene[k] = rollScene(L.reg)[k]; renderRandOut(); return; }
   if (e.target.id === 'rAgain') { $('#rGo').click(); return; }

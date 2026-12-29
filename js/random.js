@@ -1,5 +1,5 @@
 // สุ่ม Encounter ตามถิ่นให้พอดีงบ XP (Dungeon Master's Guide 2024)
-import { xpOf, crNum, baseType } from './render.js?v=8';
+import { xpOf, crNum, baseType } from './render.js?v=9';
 
 const rnd = n => Math.floor(Math.random() * n);
 const pickW = (arr, w) => { const t = arr.reduce((s, x) => s + w(x), 0); let r = Math.random() * t; for (const x of arr) { r -= w(x); if (r <= 0) return x; } return arr[arr.length - 1]; };
@@ -20,16 +20,22 @@ export function regionPool(list, region, opt = {}) {
   });
 }
 
+// ช่วง XP และ CR ที่ใช้ได้ของความยากนั้น
+const limits = (pool, { budget, diff, chars, maxLv }) => { const hi = budget[diff], capCR = diff === 2 ? maxLv + 2 : maxLv; return { hi, lo: diff === 0 ? Math.round(hi * 0.6) : budget[diff - 1] + 1, maxCount: Math.max(2, chars * 2), usable: pool.filter(m => xpOf(m) <= hi && crNum(m) <= capCR) }; };
+/** เปลี่ยนมอนกลุ่มที่ i เป็นตัวอื่น กลุ่มอื่นคงเดิม และ XP รวมยังอยู่ในช่วงความยาก / ไม่มีตัวที่ลงพอดี = null */
+export function swap(groups, i, pool, region, opt) {
+  const { hi, lo, maxCount, usable } = limits(pool, opt), rest = groups.filter((_, k) => k !== i), used = rest.reduce((s, g) => s + xpOf(g.m) * g.count, 0), room = maxCount - rest.reduce((s, g) => s + g.count, 0);
+  const bias = new Set(region.bias || []), was = groups[i], cand = [];
+  for (const m of usable) { if (groups.some(g => g.m === m)) continue; let best = 0; for (let c = 1; c <= room && used + xpOf(m) * c <= hi; c++) if (used + xpOf(m) * c >= lo && (!best || Math.abs(c - was.count) < Math.abs(best - was.count))) best = c; if (best) cand.push({ m, count: best }); }
+  if (!cand.length) return null;
+  const now = groups.slice(); now[i] = pickW(cand, g => (bias.has(baseType(g.m)) ? 3 : 1) * (baseType(g.m) === baseType(was.m) ? 3 : 1)); const total = used + xpOf(now[i].m) * now[i].count;
+  return { groups: now, total, inRange: true };
+}
 // budget: [low, mod, high] ของทั้งปาร์ตี้ / diff: 0,1,2 / chars: จำนวน Character / maxLv
 export function generate(pool, region, { budget, diff, chars, maxLv }) {
-  const hi = budget[diff];
-  const lo = diff === 0 ? Math.round(hi * 0.6) : budget[diff - 1] + 1;
-  const maxCount = Math.max(2, chars * 2);
+  const { hi, lo, maxCount, usable } = limits(pool, { budget, diff, chars, maxLv }); // CR เกิน Level ปาร์ตี้ใช้ได้เฉพาะ High
   const bias = new Set(region.bias || []);
   const w = m => bias.has(baseType(m)) ? 3 : 1;
-  // CR เกิน Level ปาร์ตี้ใช้ได้เฉพาะ High
-  const capCR = diff === 2 ? maxLv + 2 : maxLv;
-  const usable = pool.filter(m => xpOf(m) <= hi && crNum(m) <= capCR);
   if (!usable.length) return null;
   let best = null;
   for (let attempt = 0; attempt < 400; attempt++) {

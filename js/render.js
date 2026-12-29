@@ -48,7 +48,7 @@ export function speedText(m) {
     const n = typeof v === 'object' ? `${v.number} ft.${v.condition ? ' ' + strip(v.condition) : ''}` : `${v} ft.`;
     out.push(k === 'walk' ? n : `${k} ${n}`);
   }
-  if (s.canHover) out.push('(hover)');
+  if (s.canHover && !out.some(x => x.includes('hover'))) out.push('(hover)');
   return out.join(', ');
 }
 export function initMod(m) {
@@ -72,7 +72,8 @@ export function tag(t, body) {
     case 'atk': case 'atkr': return ATK[a] || 'Attack:';
     case 'dc': return 'DC ' + a;
     case 'actSave': return (ABN[a] || a) + ' Saving Throw:';
-    case 'actSaveFail': return a ? `Failure by ${a} or More:` : 'Failure:';
+    case 'actSaveFail': return a ? `${{ 1: 'First', 2: 'Second', 3: 'Third' }[a] || a} Failure:` : 'Failure:';
+    case 'actSaveFailBy': return `Failure by ${a} or More:`;
     case 'actSaveSuccess': return 'Success:';
     case 'actSaveSuccessOrFail': return 'Failure or Success:';
     case 'actTrigger': return 'Trigger:';

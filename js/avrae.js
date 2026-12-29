@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=8';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=9';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -82,15 +82,22 @@ export function parseAction(a) {
   return { name: tagName, kind: 'other', text: clean(strip(raw)).slice(0, 160) };
 }
 
+/** ท่าที่มีหลายผลให้เลือก เช่น Eye Rays: แยกข้อที่มี Save หรือโจมตีเป็นท่าย่อย ข้อความที่เหลืออยู่กับท่าหลัก */
+function split(a) {
+  const own = asArr(a.entries), li = own.findIndex(e => e?.type === 'list' && asArr(e.items).filter(i => i?.name && /\{@(actSave|hit) /.test(rawText(i))).length > 1);
+  if (li < 0) return [[a]]; const is = i => i?.name && /\{@(actSave|hit) /.test(rawText(i)), items = own[li].items, keep = items.filter(i => !is(i));
+  return [[{ ...a, entries: own.flatMap((e, k) => k !== li ? [e] : keep.length ? [{ ...e, items: keep }] : []) }], ...items.filter(is).map(i => [{ name: strip(i.name).replace(/^[\d–-]+\s*[:.]\s*/, '').replace(/[.:]$/, ''), entries: asArr(i.entries ?? i.entry) }, a, strip(i.name)])];
+}
 export function actionsOf(m) {
   const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA']];
   const out = [];
   const seen = new Set();
-  for (const [p, tagx] of groups) for (const a of asArr(m[p])) if (a && a.name) {
+  for (const [p, tagx] of groups) for (const a0 of asArr(m[p])) if (a0 && a0.name) for (const [a, parent, label] of split(a0)) {
     const x = { ...parseAction(a), group: tagx, title: strip(a.name), full: strip(rawText(a.entries)).trim(), entries: a.entries, recharge: (a.name.match(/\{@recharge ?(\d?)/) || [])[1] ?? '', day: +(strip(a.name).match(/(\d+)\/Day/i)?.[1] || 0) };
     if (/\{@recharge/.test(a.name)) x.recharge = (x.recharge || '6') === '6' ? '6' : x.recharge + '–6';
     x.title = x.title.replace(/\s*\((?:Recharge [^)]*|\d+\/Day)\)/i, '');
     if (['attack', 'save', 'auto'].includes(x.kind) && x.dmg) { x.av = (tagx ? tagx + ': ' : '') + x.name; while (seen.has(x.av.toLowerCase())) x.av += "'"; seen.add(x.av.toLowerCase()); } // ชื่อท่าใน Avrae
+    if (parent) { const up = out.findLast(y => !y.sub); Object.assign(x, { sub: true, title: label.replace(/[.:]$/, ''), use: up.name, recharge: up.recharge, day: up.day }); }
     out.push(x);
   }
   return out;

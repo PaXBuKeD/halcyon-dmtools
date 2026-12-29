@@ -34,3 +34,8 @@ console.log('avrae ผ่านครบ');
 // ดาเมจของ Save หลังโดน และดาเมจต่อเทิร์น ไม่รวมกับดาเมจตอนโดน
 { const { actionsOf: ao } = await import('../js/avrae.js'), m = { name: 'X', cr: '1', action: [{ name: 'Bite', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}4 ({@damage 1d4 + 2}) Piercing damage. {@actSave con} {@dc 12}. {@actSaveFail} 18 ({@damage 4d8}) Poison damage. {@actSaveSuccess} Half damage.'] }, { name: 'Suck', entries: ['{@atkr m} {@hit 5}, reach 5 ft. {@h}8 ({@damage 1d8 + 3}) Piercing damage plus 3 ({@damage 1d6}) Fire damage. While attached, the target takes 8 ({@damage 1d8 + 3}) Necrotic damage at the start of each of its turns.'] }] };
   const l = ao(m), g = l.map(a => a.av + '=' + a.dmg).join(' ; '); if (g !== 'Bite=(1d4+2)[piercing] ; Bite Save=4d8[poison] ; Suck=(1d8+3)[piercing]+1d6[fire]' || !l[1].half || l[1].dc !== 12 || !/necrotic at the start/.test(l[2].text)) throw new Error(g + JSON.stringify(l[2])); console.log('ดาเมจทีหลัง ผ่าน'); }
+
+// ดาเมจที่พิมพ์ผิดแบบใน Homebrew
+for (const [t, want] of [['{@atkr m} {@hit 4}, reach 5 ft. {@h}1 (1) Piercing damage.', '1[piercing]'], ['{@atkr m} {@hit 9}, reach 5 ft. {@h}8 ({@damage 1d8 + 4}) Nludgeoning damage.', '(1d8+4)[bludgeoning]'], ["{@atkr r} {@hit 4}, range 60 ft. {@h}9 ({@dice 2d6 + 2}) of a type of the kobold's choice: Acid, Cold.", '(2d6+2)[acid]'], ['{@atkr r} {@hit 4}, range 30 ft. {@h}The target is covered by webbing (AC 10; 5 HP).', '']]) {
+  const { parseAction } = await import('../js/avrae.js'), g = parseAction({ name: 'X', entries: [t] }).dmg; if (g !== want) throw new Error(`${t} ได้ ${g}`);
+}

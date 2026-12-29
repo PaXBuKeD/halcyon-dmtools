@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=20';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=21';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -63,6 +63,12 @@ function damageFrom(raw, cond, flat) {
 /** ข้อความหลังโดนโจมตีที่ให้ทอย Save ต่อ ดาเมจของ Save นั้นไม่รวมกับดาเมจตอนโดน */
 const SAVE = /\{@actSave \w+\}|must (?:make|succeed on) an? \{@dc|\{@dc \d+\} (?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i;
 function afterHit(raw) { const h = raw.indexOf('{@h}'); if (h < 0) return null; const i = raw.slice(h).search(SAVE); if (i < 0 || !damageFrom(raw.slice(h + 4, h + i), null, 'any') || !/\{@damage /.test(raw.slice(h + i))) return null; return [raw.slice(0, h + i), raw.slice(h + i)]; }
+/** Homebrew ที่พิมพ์ผิดแบบ: "9 ({@dice 2d6 + 2}) of a type…", "1 (1) Piercing damage", "8 ({@damage 1d8 + 4}) Nludgeoning damage" ใช้เมื่ออ่านแบบปกติไม่ได้ และต้องขึ้นต้นด้วยตัวเลข */
+function looseDamage(t) {
+  const x = /^\s*(\d+)\s*(?:\(?\{@(?:damage|dice) ([^}]+)\}\s*([+-]\s*\d+)?\)?|\(\1\))([^{]{0,130})/.exec(t); if (!x) return '';
+  const d = (x[2] ? x[2] + (x[3] || '') : x[1]).replace(/\s+/g, ''), w = (x[4].toLowerCase().match(/[a-z]+/g) || []).map(w => DMG_TYPES.find(y => y === w || (y.length > 5 && [y.length, y.length + 1].includes(w.length) && w.endsWith(y.slice(1))))).find(Boolean);
+  return /^[-+\dd]+$/.test(d) ? `${/[+-]/.test(d) ? `(${d})` : d}${w ? `[${w}]` : ''}` : '';
+}
 export function parseAction(a) {
   const raw = rawText(a.entries);
   const name = clean(strip(a.name || '').replace(/\s*\(.*?\)\s*/g, ' ')) || 'Action';
@@ -73,7 +79,7 @@ export function parseAction(a) {
   if (hit) {
     const cut = afterHit(raw), hitPart = (cut ? cut[0] : raw).split(/\{@h\}/)[1] ?? raw;
     const cond = [];
-    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond, 'any');
+    const head = hitPart.split(/\{@m\}|\{@hom\}/)[0], dmg = damageFrom(head, cond, 'any') || (raw.includes('{@h}') && looseDamage(head)) || '';
     if (cut) { const d = cut[1].match(/\{@dc (\d+)/), v = cut[1].match(/\{@actSave (\w+)/) || strip(cut[1]).match(/(\w+) saving throw/i); cond.push(`then ${d ? `DC ${d[1]} ` : ''}${v ? v[1].slice(0, 3).toUpperCase() + ' ' : ''}save`); }
     const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
     return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };

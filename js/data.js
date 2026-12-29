@@ -42,7 +42,9 @@ export async function clearCache() {
 export async function getJSON(url, onProgress) {
   const hit = await cacheGet(url);
   if (hit) return hit;
-  const r = await fetch(url);
+  // เน็ตสะดุดหรือค้างเกิน 30 วินาทีก่อนเริ่มตอบ: ลองอีก 1 ครั้ง ไฟล์ที่ไม่มีจริง (404) ไม่ต้องลองซ้ำ
+  const ask = async () => { const c = new AbortController(), t = setTimeout(() => c.abort(), 30000); try { const r = await fetch(url, { signal: c.signal }); if (r.status >= 500 || r.status === 429) throw new Error(`${r.status} ${url}`); return r; } finally { clearTimeout(t); } };
+  const r = await ask().catch(async () => { await new Promise(ok => setTimeout(ok, 700)); return ask(); });
   if (!r.ok) throw new Error(`${r.status} ${url}`);
   let d;
   if (onProgress && r.body && r.body.getReader) {

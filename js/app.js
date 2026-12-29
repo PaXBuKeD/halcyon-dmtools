@@ -1,18 +1,18 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=10';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=10';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=10';
-import { npcNames, TIERS } from './screen.js?v=10';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=10';
-import { regionPool, generate, swap } from './random.js?v=10';
-import { runPage, rosterOf } from './run.js?v=10';
-import { ready, call } from './shell.js?v=8';
-import { lookupPages, items as loadItems } from './lookup.js?v=10';
-import { rich, inline } from './rich.js?v=10';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=11';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=11';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=11';
+import { npcNames, TIERS } from './screen.js?v=11';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=11';
+import { regionPool, generate, swap } from './random.js?v=11';
+import { runPage, rosterOf } from './run.js?v=11';
+import { ready, call } from './shell.js?v=9';
+import { lookupPages, items as loadItems } from './lookup.js?v=11';
+import { rich, inline } from './rich.js?v=11';
 
 {
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
-const ls = { get(k, d) { try { const v = localStorage.getItem('hdm.' + k); return v ? JSON.parse(v) : d; } catch { return d; } },
+const ls = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('hdm.' + k)); return v == null || (d != null && (typeof v !== typeof d || Array.isArray(v) !== Array.isArray(d))) ? d : v; } catch { return d; } }, // ค่าที่เสียหรือผิดชนิด ใช้ค่าเริ่มต้น
   set(k, v) { try { localStorage.setItem('hdm.' + k, JSON.stringify(v)); } catch {} } };
 const status = (t, pct) => { $('#status').textContent = t; if (pct != null) $('#bar').style.width = pct + '%'; };
 const keyOf = m => `${m.name}|${m.source}`;
@@ -20,13 +20,17 @@ const fmt = x => Number(x).toLocaleString('en-US');
 
 const B = new Bestiary();
 let byKey = new Map(), srcName = {}, offSources = [], brews = [];
+const okParty = l => { l = l.filter(p => p?.count > 0 && BUDGET[p.level]); return l.length ? l : [{ count: 4, level: 1 }]; };
 const state = {
-  party: ls.get('party', [{ count: 4, level: 1 }]),
-  enc: ls.get('enc', []),
-  pcs: ls.get('pcs', []), // [{ name, level }] ชื่อตรงกับใน Avrae
+  party: okParty(ls.get('party', [])),
+  enc: ls.get('enc', []).filter(e => e?.key && e.count > 0),
+  pcs: ls.get('pcs', []).filter(p => p?.name), // [{ name, level }] ชื่อตรงกับใน Avrae
   saved: ls.get('saved', {})
 };
 const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('pcs', state.pcs); ls.set('saved', state.saved); };
+
+/** วาดกล่องใหม่แล้วให้โฟกัสกลับไปที่ปุ่มหรือช่องเดิม คนใช้คีย์บอร์ดจะได้ทำต่อได้ */
+const refocus = (box, fn) => { const a = document.activeElement, k = a && box.contains(a) && a !== box ? [a.id, JSON.stringify(a.dataset)] : null; fn(); if (k && !box.contains(document.activeElement)) [...box.querySelectorAll('button,input,select')].find(x => x.id === k[0] && JSON.stringify(x.dataset) === k[1])?.focus({ preventScroll: true }); };
 
 /* ---------- แท็บ ---------- */
 const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', run: 'คุมมอน', find: 'ค้นหารวม', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
@@ -47,10 +51,11 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- โหลดข้อมูล ---------- */
+let noBrew = false; // โหลดรายชื่อ Homebrew ไม่ได้ ใช้เล่มทางการไปก่อน
 async function boot() {
   try {
     status('กำลังอ่านรายชื่อเล่ม…', 5);
-    const [off, br] = await Promise.all([officialSources(), brewSources()]);
+    const [off, br] = await Promise.all([officialSources(), brewSources().catch(e => { console.error(e); noBrew = true; return []; })]);
     offSources = off.list; B.allIndex = off.allIndex; brews = br;
     for (const s of [...offSources, ...brews]) srcName[s.id] = s.name;
     renderSrcLists();
@@ -59,8 +64,8 @@ async function boot() {
 }
 function selected() {
   const sel = ls.get('src', null);
-  const off = offSources.filter(s => !sel || sel.off.includes(s.id));
-  const br = brews.filter(s => !sel || sel.brew.includes(s.id));
+  const off = offSources.filter(s => !sel?.off || sel.off.includes(s.id));
+  const br = brews.filter(s => !sel?.brew || sel.brew.includes(s.id));
   return [...off, ...br];
 }
 async function loadSelected() {
@@ -74,7 +79,7 @@ async function loadSelected() {
   const srcs = [...new Set(B.list.map(m => m._from))];
   $('#fsrc').innerHTML = '<option value="">ทุกแหล่ง</option><option value="@official">เฉพาะเล่มทางการ</option><option value="@brew">เฉพาะ Homebrew</option>' +
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
-  status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง${B.failed.length ? ` · โหลดไม่ได้ ${B.failed.length} เล่ม: ${B.failed.slice(0, 3).join(', ')}${B.failed.length > 3 ? '…' : ''} ลองรีเฟรชหน้า` : ''}`, 100);
+  status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง${B.failed.length ? ` · โหลดไม่ได้ ${B.failed.length} เล่ม: ${B.failed.slice(0, 3).join(', ')}${B.failed.length > 3 ? '…' : ''} ลองรีเฟรชหน้า` : ''}${noBrew ? ' · โหลดรายชื่อ Homebrew ไม่ได้ ลองรีเฟรชหน้า' : ''}`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
   renderList(); renderEnc(); renderRandPanel(); run.ready(); if (opened.has('find')) look.find();
 }
@@ -83,14 +88,14 @@ async function loadSelected() {
 function renderSrcLists() {
   const sel = ls.get('src', null);
   const box = (s, on) => `<label><input type="checkbox" data-src="${esc(s.id)}" data-kind="${s.kind}" ${on ? 'checked' : ''}><span>${esc(s.name)}${s.published ? ` <span class="muted">${s.published.slice(0, 4)}</span>` : ''}${s.partner ? ' <span class="tag hb">Partner</span>' : ''}${s.wip ? ' <span class="tag">ยังไม่เสร็จ</span>' : ''}${s.author ? ` <span class="muted">· ${esc(s.author)}</span>` : ''}</span></label>`;
-  $('#srcOff').innerHTML = offSources.map(s => box(s, !sel || sel.off.includes(s.id))).join('');
-  $('#srcBrew').innerHTML = brews.map(s => box(s, !sel || sel.brew.includes(s.id))).join('');
+  $('#srcOff').innerHTML = offSources.map(s => box(s, !sel?.off || sel.off.includes(s.id))).join('');
+  $('#srcBrew').innerHTML = brews.map(s => box(s, !sel?.brew || sel.brew.includes(s.id))).join('');
 }
 $('#srcAll').onclick = () => $$('[data-src]').forEach(c => c.checked = true);
 $('#srcNone').onclick = () => $$('[data-src]').forEach(c => c.checked = false);
 $('#srcApply').onclick = async () => {
   const pick = k => $$(`[data-src][data-kind=${k}]`).filter(c => c.checked).map(c => c.dataset.src);
-  ls.set('src', { off: pick('official'), brew: pick('brew') });
+  ls.set('src', { off: pick('official'), brew: noBrew ? ls.get('src', null)?.brew : pick('brew') });
   show('enc'); await loadSelected();
 };
 $('#srcClear').onclick = async () => { await clearCache(); location.reload(); };
@@ -201,7 +206,7 @@ function renderEnc() {
       ${e.roll ? `<button data-rr="${i}" title="ทอยใหม่">🎲 ${esc(e.hp.join(', '))}</button>` : ''}</div></div>
       <button data-sb="${esc(e.key)}" aria-label="ดู Stat">👁</button><button data-erm="${i}" aria-label="ลบ">✕</button></div>`;
   });
-  $('#encList').innerHTML = rows.length ? rows.join('') : '<p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p>';
+  refocus($('#encList'), () => { $('#encList').innerHTML = rows.length ? rows.join('') : '<p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p>'; });
   renderAvrae(); calc(); renderSaved();
 }
 $('#encList').addEventListener('change', e => {
@@ -276,7 +281,7 @@ function renderRandPanel() {
   $('#rPool').textContent = `ภูมิประเทศ: ${reg.env.map(e => ENV_TH[e] || e).join(', ')} · มอนในถิ่นนี้ ${fmt(pool.length)} ตัว`;
   $('#rParty').innerHTML = `ปาร์ตี้ ${chars} Character (Level สูงสุด ${maxLv}) · งบ Low ${fmt(bud[0])} / Moderate ${fmt(bud[1])} / High ${fmt(bud[2])} XP<br>แก้ปาร์ตี้ได้ที่หน้า Encounter Builder`;
   const types = [...new Set([...regionPool(B.list, reg, { officialOnly: $('#rOfficial').checked }).map(baseType).filter(Boolean), ...Object.keys(rState.types)])].sort(); // ประเภทที่เลือกไว้ต้องเห็นเสมอ ไม่อย่างนั้นเอาออกไม่ได้
-  $('#rTypes').innerHTML = types.map(t => `<button class="chip ${rState.types[t] === 1 ? 'on' : rState.types[t] === 2 ? 'off' : ''}" data-rt="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="muted">—</span>';
+  refocus($('#rTypes'), () => { $('#rTypes').innerHTML = types.map(t => `<button class="chip ${rState.types[t] === 1 ? 'on' : rState.types[t] === 2 ? 'off' : ''}" data-rt="${esc(t)}">${esc(t)}</button>`).join('') || '<span class="muted">—</span>'; });
 }
 $('#rRegion').onchange = () => { ls.set('rregion', $('#rRegion').value); renderRandPanel(); };
 $('#rOfficial').onchange = renderRandPanel;
@@ -329,7 +334,7 @@ $('#rCfg').addEventListener('click', e => {
   const b = e.target.closest('[data-env]'); if (!b) return;
   const o = ls.get('regions', {}); const base = regCfg().find(r => r.id === b.dataset.reg);
   const env = new Set(base.env); env.has(b.dataset.env) ? env.delete(b.dataset.env) : env.add(b.dataset.env);
-  o[b.dataset.reg] = [...env]; ls.set('regions', o); renderRegionCfg(); renderRandPanel();
+  o[b.dataset.reg] = [...env]; ls.set('regions', o); refocus($('#rCfg'), renderRegionCfg); renderRandPanel();
 });
 $('#rReset').onclick = () => { ls.set('regions', {}); renderRegionCfg(); renderRandPanel(); };
 
@@ -385,6 +390,12 @@ $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll'
 
 /* ---------- เริ่ม ---------- */
 renderParty(); renderPcs(); renderEnc(); run.draw();
+// แท็บอื่นแก้: รายการที่บันทึกไว้ ชื่อ Player และหน้าคุมมอนใช้ร่วมกันทุกแท็บ ส่วน Encounter ที่กำลังจัดเป็นของแต่ละแท็บ
+addEventListener('storage', e => {
+  if (e.key === 'hdm.saved') { state.saved = ls.get('saved', {}); renderSaved(); }
+  if (e.key === 'hdm.pcs') { state.pcs = ls.get('pcs', []).filter(p => p?.name); renderPcs(); run.draw(); }
+  if (e.key === 'hdm.run') run.sync();
+});
 const start = (location.hash || '#enc').slice(1).replace(/^init$/, 'run');
 show(VIEWS[start] ? start : 'enc');
 boot();

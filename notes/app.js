@@ -1,6 +1,6 @@
 // สมุดบันทึก DM: โพสต์พร้อม Tag และรูป เจ้าของแก้เอง DM คนอื่นเพิ่มต่อท้ายได้ / ข้อมูลทั้งหมดมาจาก Worker ของ halcyon-desk (worker/codex.js) หลังตรวจ role แล้ว
 // ห้ามใส่เนื้อหาของโพสต์ลงใน repo นี้ เพราะ repo เปิดสาธารณะ
-import { call, gate, relogin, esc, API } from '../js/shell.js?v=8';
+import { call, gate, relogin, esc, API } from '../js/shell.js?v=9';
 import { ICON } from '../js/icons.js?v=5';
 
 const ATLAS = new URL('../../Halcyon-Chronicle-Atlas/', location.href).href, NOTION = 'https://www.notion.so/';
@@ -169,8 +169,11 @@ function pics(box, v, changed, busy) {
 const paste = (el, take) => el.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); take(f); } });
 
 /* ---------- ฟอร์มส่วนที่เพิ่ม ---------- */
+/** ครั้งก่อนไม่ได้รับคำตอบ อาจบันทึกไปแล้ว: อ่านของจริงก่อนส่งซ้ำ กันได้โพสต์ซ้ำสองอัน */
+const same = (a, b) => ['title', 'th', 'body'].every(k => (a[k] || '').trim() === (b[k] || '').trim()) && a.imgs.length === b.imgs.length && String(a.tags || '') === String(b.tags || '');
+const arrived = async (find, k) => { await load(); const x = find(); return x && { [k]: x }; };
 function addForm(box, { key, ref, was, done }) {
-  const v = store.get(key) || { body: was?.body || '', imgs: [...(was?.imgs || [])] }; let up = 0;
+  const v = { body: was?.body || '', imgs: [...(was?.imgs || [])], ...store.get(key) }; let up = 0, lost = false;
   const id = was ? 'e' + was.id : 'add', keep = () => store.set(key, v.body.trim() || v.imgs.length ? v : null), idle = () => { const b = box.querySelector('.pri'); if (b) b.disabled = up > 0; };
   box.innerHTML = `<form class="addf fm"><label for="${id}-t">${was ? 'แก้ส่วนที่เพิ่ม' : 'เพิ่มข้อมูลต่อท้าย'}<small>แสดงต่อท้ายพร้อมชื่อคุณ ข้อความเดิมไม่เปลี่ยน</small></label><textarea id="${id}-t" maxlength="6000"></textarea><div id="${id}-p" style="margin-top:10px"></div><div class="act-row"><button class="pri">${was ? 'บันทึก' : 'เพิ่ม'}</button>${was ? '<button type="button" data-no>ยกเลิก</button>' : ''}<span class="err" role="alert"></span></div></form>`;
   const t = box.querySelector('textarea'), f = box.querySelector('form'), err = f.querySelector('.act-row .err'); t.value = v.body; t.oninput = () => { v.body = t.value; keep(); };
@@ -178,7 +181,7 @@ function addForm(box, { key, ref, was, done }) {
   f.querySelector('[data-no]')?.addEventListener('click', () => { store.set(key, null); done(); });
   f.onsubmit = async e => {
     e.preventDefault(); if (up) return; const b = f.querySelector('.pri'); b.disabled = true; err.textContent = '';
-    try { const { add } = await call('/codex/add', { ...(was ? { id: was.id, seen: was.edited } : { ref }), ...v }); store.set(key, null); adds = [...adds.filter(a => a.id !== add.id), add].sort((a, c) => a.at - c.at); index(); if (here?.ref === add.ref) page(all.get(add.ref)); toast(was ? 'บันทึกแล้ว' : 'เพิ่มแล้ว'); } catch (x) { b.disabled = false; fail(err, x); }
+    try { const { add } = lost && await arrived(() => adds.find(a => a.mine && (was ? a.id === was.id && a.edited !== was.edited : a.ref === ref) && same(a, v)), 'add') || await call('/codex/add', { ...(was ? { id: was.id, seen: was.edited } : { ref }), ...v }); store.set(key, null); adds = [...adds.filter(a => a.id !== add.id), add].sort((a, c) => a.at - c.at); index(); if (here?.ref === add.ref) page(all.get(add.ref)); toast(was ? 'บันทึกแล้ว' : 'เพิ่มแล้ว'); } catch (x) { b.disabled = false; lost ||= x.code === 'network'; fail(err, x); }
   };
 }
 const fail = (el, e) => { if (e.code === 'login') relogin(el, MSG.login); else el.textContent = e.code === 'network' ? e.message : say(e); };
@@ -187,7 +190,7 @@ const fail = (el, e) => { if (e.code === 'login') relogin(el, MSG.login); else e
 let from = null; // เรื่องที่กด "เขียนโพสต์ที่เชื่อมกับเรื่องนี้"
 function form(was) {
   here = null; const key = 'nb-post-' + (was ? was.id : 'new'), start = was ? { title: was.title, th: was.th, tags: was.tags, body: was.body, imgs: was.imgs, links: was.links } : { title: '', th: '', tags: [], body: '', imgs: [], links: from ? [from] : [] };
-  const old = store.get(key), v = structuredClone(old?.v && (!was || old.seen === was.edited) ? old.v : start); if (from && !v.links.includes(from)) v.links.push(from); from = null; let up = 0;
+  const old = store.get(key), v = structuredClone(old?.v && (!was || old.seen === was.edited) ? { ...start, ...old.v } : start); if (from && !v.links.includes(from)) v.links.push(from); from = null; let up = 0, lost = false;
   const keep = () => store.set(key, JSON.stringify(v) === JSON.stringify(start) ? null : { v, seen: was?.edited });
   document.title = `${was ? 'แก้โพสต์' : 'เขียนโพสต์ใหม่'} · สมุดบันทึก DM`;
   app.innerHTML = `<a class="back" href="${was ? linkOf('p:' + was.id) : '#'}">◀ กลับ</a><form class="fm" id="fm"><h1>${was ? 'แก้โพสต์' : 'เขียนโพสต์ใหม่'}</h1>
@@ -216,7 +219,7 @@ function form(was) {
   $('fm').onsubmit = async e => {
     e.preventDefault(); if (up || !free()) return; if (!v.title.trim()) { err(MSG.no_title); return $('f-title').focus(); } if (!v.tags.some(t => MAIN.includes(t))) return err(MSG.no_tag);
     $('f-go').disabled = true; err();
-    try { const { post } = await call('/codex/post', { ...v, ...(was ? { id: was.id, seen: was.edited } : {}) }); store.set(key, null); posts = [post, ...posts.filter(p => p.id !== post.id)]; index(); location.hash = 'p-' + post.id; toast(was ? 'บันทึกแล้ว' : 'โพสต์แล้ว'); } catch (x) { if ($('f-go')) { $('f-go').disabled = false; fail($('f-err'), x); } }
+    try { const { post } = lost && await arrived(() => posts.find(p => p.mine && (was ? p.id === was.id && p.edited !== was.edited : true) && same(p, v)), 'post') || await call('/codex/post', { ...v, ...(was ? { id: was.id, seen: was.edited } : {}) }); store.set(key, null); posts = [post, ...posts.filter(p => p.id !== post.id)]; index(); location.hash = 'p-' + post.id; toast(was ? 'บันทึกแล้ว' : 'โพสต์แล้ว'); } catch (x) { lost ||= x.code === 'network'; if ($('f-go')) { $('f-go').disabled = false; fail($('f-err'), x); } }
   };
   if (!was && !v.title) $('f-title').focus();
 }

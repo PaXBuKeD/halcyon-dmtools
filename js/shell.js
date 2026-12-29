@@ -13,7 +13,7 @@ const MENU = [
 
 export async function call(path, body) {
   const t = get(localStorage, 'hd_token'); let r, j;
-  try { r = await fetch(API + path, { method: body ? 'POST' : 'GET', headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); j = await r.json(); } catch { throw Object.assign(new Error('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'), { code: 'network' }); }
+  try { r = await fetch(API + path, { method: body ? 'POST' : 'GET', headers: { ...(t ? { Authorization: 'Bearer ' + t } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout?.(40000) }); j = await r.json(); } catch { throw Object.assign(new Error('เชื่อมต่อระบบไม่ได้ ลองใหม่อีกครั้ง'), { code: 'network' }); }
   if (!r.ok) { if (j.error === 'login') set(localStorage, 'hd_token', null); throw Object.assign(new Error('อ่านข้อมูลไม่ได้ ลองใหม่อีกครั้ง'), { code: j.error }); }
   return j;
 }

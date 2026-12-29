@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=10';
-import { rich, inline } from './rich.js?v=10';
-import { actionsOf, clean } from './avrae.js?v=10';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=11';
+import { rich, inline } from './rich.js?v=11';
+import { actionsOf, clean } from './avrae.js?v=11';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -59,7 +59,8 @@ export const saveCmd = (a, targets) => targets.length ? lines(targets.map(([n]) 
 export const spellCmd = (name, s, sp, targets) => [`!i rc ${q(name)} ${q(s.name)} -i`, s.level && `-l ${s.level}`, (s.dc || sp.dc) && `-dc ${s.dc || sp.dc}`, (s.hit ?? sp.hit) != null && `-b ${s.hit ?? sp.hit}`, ...targets.map(([n]) => `-t ${q(n)}`)].filter(Boolean).join(' ');
 
 export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
-  let st = { mons: [], cur: '', tg: {}, adv: '', times: 1, ...ls.get('run', {}) }, loading = true, msg = '';
+  const read = () => { const s = { mons: [], cur: '', tg: {}, adv: '', times: 1, ...ls.get('run', {}) }; s.mons = (Array.isArray(s.mons) ? s.mons : []).filter(x => x?.id && x.key && x.name).map(x => ({ ...x, used: x.used || {} })); s.tg ||= {}; return s; };
+  let st = read(), loading = true, msg = '';
   const save = () => ls.set('run', st), cur = () => st.mons.find(x => x.id === st.cur) || st.mons[0];
   const targets = () => pcs().map(p => [p.name, st.tg[p.name]]).filter(x => x[1]);
   let cmds = [], uses = [];
@@ -140,6 +141,6 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
   });
   box.addEventListener('change', e => { if (e.target.id === 'rAdv') st.adv = e.target.value; else if (e.target.id === 'rTimes') st.times = Math.max(1, Math.min(9, +e.target.value || 1)); else return; save(); draw(); });
   box.addEventListener('submit', e => { e.preventDefault(); if (addPc(box.querySelector('#rPcN').value)) { save(); draw(); box.querySelector('#rPcN').focus(); } });
-  return { draw, ready() { loading = false; draw(); }, get count() { return st.mons.length; }, names: () => st.mons.map(x => x.name),
+  return { draw, sync() { const c = st.cur; st = read(); if (st.mons.some(x => x.id === c)) st.cur = c; draw(); }, ready() { loading = false; draw(); }, get count() { return st.mons.length; }, names: () => st.mons.map(x => x.name),
     fill(list, add) { st.mons = add ? [...st.mons, ...list] : list; st.cur = (add ? st.cur : '') || st.mons[0]?.id || ''; if (!add) st.tg = {}; msg = ''; save(); draw(); } };
 }

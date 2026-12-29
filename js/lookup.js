@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf } from './render.js?v=10';
-import { getJSON, SRC } from './data.js?v=10';
-import { rich, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=10';
-import { ICON } from './icons.js?v=10';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=10';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=10';
+import { esc, crStr, crNum, typeOf } from './render.js?v=11';
+import { getJSON, SRC } from './data.js?v=11';
+import { rich, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=11';
+import { ICON } from './icons.js?v=11';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=11';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=11';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -109,7 +109,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, ls, go })
       <select id="lkRa" aria-label="Rarity"><option value="">ทุก Rarity</option>${['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact'].map(r => `<option value="${r}">${r.replace(/\b\w/g, c => c.toUpperCase())}</option>`).join('')}</select></div></div>
       <div class="lk"><div class="lk-l"><p class="muted lk-n" role="status"></p><div class="lk-list"></div></div><div class="lk-d card" tabindex="-1"></div></div>`;
     const q = find.querySelector('.lk-q'), $ = s => find.querySelector(s), wide = () => innerWidth >= 900;
-    const recent = () => ls.get('recent', []), pane = x => { $('.lk-d').innerHTML = x ? view(x) : '<p class="muted">เลือกรายการทางซ้ายเพื่ออ่านตรงนี้</p>'; $('.lk-d').scrollTop = 0; };
+    const recent = () => ls.get('recent', []).filter(r => r?.key), pane = x => { $('.lk-d').innerHTML = x ? view(x) : '<p class="muted">เลือกรายการทางซ้ายเพื่ออ่านตรงนี้</p>'; $('.lk-d').scrollTop = 0; };
     const open = x => { cur = x.key; ls.set('recent', [{ key: x.key, name: x.name, kind: x.kind || 'rule' }, ...recent().filter(r => r.key !== x.key)].slice(0, 12)); if (wide()) { pane(x); find.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-current', res[+b.dataset.i]?.key === cur)); } else showDlg(view(x)); };
     const mons = () => monsters().map(m => ({ kind: 'monster', name: m.name, key: `mon:${m.name}|${m.source}`, hay: low(m.name), sub: `CR ${crStr(m)} · ${typeOf(m)}`, cr: crNum(m), raw: m }));
     async function draw() {

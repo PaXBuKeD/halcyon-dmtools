@@ -84,7 +84,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
   </div>
 </main>
 <script type="module">
-import { call, ready, stash, unstash, relogin } from '../js/shell.js?v=8';
+import { call, ready, stash, unstash, relogin } from '../js/shell.js?v=9';
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -107,6 +107,7 @@ const say=(t,err)=>{$('msg').textContent=t;$('msg').className=err?'err':''};
 function rangeText(){const a=wk,b=addD(wk,6);return a.getDate()+(a.getMonth()!==b.getMonth()?' '+MN[a.getMonth()]:'')+'–'+b.getDate()+' '+MN[b.getMonth()]+' '+b.getFullYear()}
 
 function render(){
+  const f=document.activeElement?.matches?.('.tg')?document.activeElement.dataset:null; // วาดใหม่แล้วโฟกัสต้องอยู่ที่ช่วงเดิม
   $('range').textContent=rangeText();
   const tk=key(new Date()),edit=dm&&dms.some(d=>d.id===me);
   $('days').innerHTML=days().map(d=>{const dk=key(d);
@@ -114,6 +115,7 @@ function render(){
     SL.map(([s,l])=>{const w=who(dk,s),n=w.length,h=n>=3?'h3':n===2?'h2':n===1?'h1':'',on=edit&&avail(me,dk,s);
       return `<div class="slot"><span class="lab">${l}</span><span class="n ${h}">${n}</span><span class="names">${n?w.map(esc).join(', '):'—'}</span>`+
       (edit?`<button class="tg" data-d="${dk}" data-s="${s}" aria-pressed="${on}"${got===key(wk)?'':' disabled'}>${on?'✓ ฉันว่าง':'ฉันว่างช่วงนี้'}</button>`:'')+`</div>`}).join('')+`</article>`}).join('');
+  if(f)$('days').querySelector(`.tg[data-d="${f.d}"][data-s="${f.s}"]`)?.focus({preventScroll:true});
   $('disc').value=discord();
   $('login').hidden=dm;$('dmHint').hidden=!dm;$('dmBox').hidden=!dm;$('meBox').hidden=!dm;
   const mine=dms.find(d=>d.id===me),pick=!mine||picking;
@@ -164,15 +166,23 @@ async function load(quiet){
 // งานเขียนส่งทีละอัน สิทธิ์ตรวจที่ Worker จาก role Halcyon DM
 const reload=async()=>{try{apply(await call('/calendar?week='+key(wk)))}catch(e){render()}}; // บันทึกไม่ผ่าน: กลับไปแสดงค่าจริง
 let queue=Promise.resolve();
-function post(body,okMsg){
+let fresh=null; // คำตอบล่าสุดจาก Worker ใช้เป็นฐานของช่วงที่กดติดกัน
+// ops = [[วัน,ช่วง,เปิด]] แก้เฉพาะช่วงที่กดบนข้อมูลล่าสุด ไม่ทับสิ่งที่ลงจากแท็บหรือเครื่องอื่น
+function post(body,okMsg,ops){
   busy++;reqId++;body={...body,week:key(wk)}; // จำสัปดาห์ไว้ตั้งแต่ตอนกด เผื่อเปลี่ยนสัปดาห์ก่อนถึงคิว
   queue=queue.then(async()=>{
     try{
-      const r=await call('/calendar',body);
+      if(ops){
+        if(!fresh||fresh.r.week!==body.week||Date.now()-fresh.at>3000)fresh={r:await call('/calendar?week='+body.week)};
+        const cur=structuredClone(fresh.r.slots?.[body.id]||{});
+        for(const [d,s,on] of ops){const l=new Set(cur[d]||[]);on?l.add(s):l.delete(s);cur[d]=SL.map(x=>x[0]).filter(x=>l.has(x));if(!cur[d].length)delete cur[d]}
+        body.s=cur;
+      }
+      const r=await call('/calendar',body);fresh={r,at:Date.now()};
       if(busy===1)apply(r);
       if(okMsg)say(okMsg);
       return r;
-    }catch(e){if(['login','forbidden'].includes(e.code))dm=false;if(e.code==='login')stash('week',body.week);if(body.act==='add')$('newName').value=$('newName').value||body.name;await reload();if(e.code==='login')relogin($('msg'),'หมดเวลาเข้าสู่ระบบ ที่เพิ่งกดยังไม่ได้บันทึก เข้าสู่ระบบแล้วกดอีกครั้ง'),$('msg').className='err';else say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
+    }catch(e){fresh=null;if(['login','forbidden'].includes(e.code))dm=false;if(e.code==='login')stash('week',body.week);if(body.act==='add')$('newName').value=$('newName').value||body.name;await reload();if(body.act==='add'&&e.code==='network'&&dms.some(d=>d.name===body.name)){$('newName').value='';say(okMsg)}else if(e.code==='login')relogin($('msg'),'หมดเวลาเข้าสู่ระบบ ที่เพิ่งกดยังไม่ได้บันทึก เข้าสู่ระบบแล้วกดอีกครั้ง'),$('msg').className='err';else say(ERR[e.code]||'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง',true)}
     finally{busy--;if(!busy&&got!==key(wk))load()}
   });
   return queue;
@@ -185,7 +195,7 @@ function toggle(dk,s){
   cur[dk]=SL.map(x=>x[0]).filter(x=>set.has(x));
   if(!cur[dk].length)delete cur[dk];
   slots[me]=cur;render();say('กำลังบันทึก…');
-  post({act:'slots',id:me,s:cur},'บันทึกแล้ว');
+  post({act:'slots',id:me},'บันทึกแล้ว',[[dk,s,set.has(s)]]);
 }
 
 $('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)toggle(b.dataset.d,b.dataset.s)});
@@ -194,11 +204,11 @@ $('meEdit').onclick=()=>{picking=true;render();$('who').focus()};
 // เติมจากสัปดาห์ก่อนโดยไม่ลบช่วงที่ลงไว้แล้ว และข้ามวันที่ผ่านมาแล้ว
 $('copyWeek').onclick=async()=>{const to=key(wk),id=me,tk=key(new Date());$('copyWeek').disabled=true;say('กำลังอ่านสัปดาห์ก่อน…');
   try{const r=await call('/calendar?week='+key(addD(wk,-7)));if(to!==key(wk)||id!==me||got!==to)return;
-    const was=r.slots?.[id]||{},cur={...(slots[id]||{})};let n=0;
+    const was=r.slots?.[id]||{},cur={...(slots[id]||{})},ops=[];let n=0;
     for(const d of days()){const dk=key(d),old=was[key(addD(d,-7))]||[];if(dk<tk||!old.length)continue;
-      const all=SL.map(x=>x[0]).filter(x=>old.includes(x)||(cur[dk]||[]).includes(x));n+=all.length-(cur[dk]||[]).length;cur[dk]=all}
+      const all=SL.map(x=>x[0]).filter(x=>old.includes(x)||(cur[dk]||[]).includes(x));for(const x of all)if(!(cur[dk]||[]).includes(x))ops.push([dk,x,true]);n+=all.length-(cur[dk]||[]).length;cur[dk]=all}
     if(!n){say(Object.keys(was).length?'ไม่มีช่วงใหม่ให้เติม':'สัปดาห์ก่อนไม่ได้ลงวันว่างไว้');return}
-    slots[id]=cur;render();say('กำลังบันทึก…');post({act:'slots',id,s:cur},'เติมจากสัปดาห์ก่อนแล้ว '+n+' ช่วง')
+    slots[id]=cur;render();say('กำลังบันทึก…');post({act:'slots',id},'เติมจากสัปดาห์ก่อนแล้ว '+n+' ช่วง',ops)
   }catch(e){say(ERR[e.code]||'โหลดข้อมูลไม่สำเร็จ ลองใหม่อีกครั้ง',true)}finally{$('copyWeek').disabled=got!==key(wk)}};
 const go=w=>{wk=w;slots={};got='';render();load()};
 $('prev').onclick=()=>go(addD(wk,-7));

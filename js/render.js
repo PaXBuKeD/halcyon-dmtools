@@ -2,7 +2,7 @@
 
 export const ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const ABIL_FULL = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' };
-export const mod = s => Math.floor(((s ?? 10) - 10) / 2);
+export const mod = s => Math.floor(((typeof s === 'number' ? s : 10) - 10) / 2); // บางตัวค่าไม่ใช่ตัวเลข
 export const sgn = n => (n >= 0 ? '+' : '') + n;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -11,7 +11,7 @@ export const CR_XP = { '0': 10, '1/8': 25, '1/4': 50, '1/2': 100, '1': 200, '2':
 export const BUDGET = [null, [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100], [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100], [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800], [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000]];
 
 export const crStr = m => { const c = m.cr; return c == null ? '—' : typeof c === 'object' ? String(c.cr) : String(c); };
-export const crNum = m => { const s = crStr(m); if (s.includes('/')) { const [a, b] = s.split('/'); return +a / +b; } return +s || 0; };
+export const crNum = m => { const s = crStr(m); if (s.includes('/')) { const [a, b] = s.split('/'); return +a / parseInt(b) || 0; } return +s || 0; };
 export function xpOf(m) {
   if (m.cr && typeof m.cr === 'object' && m.cr.xp != null) return m.cr.xp;
   return CR_XP[crStr(m)] ?? 0;
@@ -29,6 +29,8 @@ export function acText(m) {
   return (m.ac || []).map(a => typeof a === 'number' ? a : a.special ? strip(a.special) : `${a.ac}${a.from ? ' (' + a.from.map(strip).join(', ') + ')' : ''}${a.condition ? ' ' + strip(a.condition) : ''}`).join(', ');
 }
 export const hpOf = m => m.hp?.average ?? (parseInt(m.hp?.special) || 1);
+/** HP ที่เป็นสูตรหรือคำอธิบาย เช่น "20 + five times Spell Level" เว็บคิดให้ไม่ได้ */
+export const hpOdd = m => { const s = strip(String(m.hp?.special ?? '')).trim(); return m.hp?.average == null && !/^\d+$/.test(s) ? s || 'ไม่ได้ระบุ' : ''; };
 export const hpFormula = m => m.hp?.formula || '';
 export function typeOf(m) {
   const t = m.type; if (!t) return '';
@@ -63,7 +65,7 @@ const ABN = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Inte
 export function tag(t, body) {
   const [a, ...rest] = body.split('|');
   switch (t) {
-    case 'hit': return sgn(+a);
+    case 'hit': return isNaN(+a) ? a : sgn(+a);
     case 'h': return 'Hit: ';
     case 'm': return 'Miss: ';
     case 'hom': return 'Hit or Miss: ';

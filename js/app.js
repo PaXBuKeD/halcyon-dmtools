@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=7';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=7';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=7';
-import { npcNames, TIERS } from './screen.js?v=7';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=7';
-import { regionPool, generate } from './random.js?v=7';
-import { runPage, rosterOf } from './run.js?v=7';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=8';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=8';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=8';
+import { npcNames, TIERS } from './screen.js?v=8';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=8';
+import { regionPool, generate } from './random.js?v=8';
+import { runPage, rosterOf } from './run.js?v=8';
 import { ready, call } from './shell.js?v=6';
-import { lookupPages, items as loadItems } from './lookup.js?v=7';
-import { rich, inline } from './rich.js?v=7';
+import { lookupPages, items as loadItems } from './lookup.js?v=8';
+import { rich, inline } from './rich.js?v=8';
 
 {
 const $ = s => document.querySelector(s);
@@ -116,7 +116,7 @@ function calc() {
   const bud = [0, 0, 0]; let chars = 0, maxLv = 0;
   for (const p of state.party) { const b = BUDGET[p.level]; for (let i = 0; i < 3; i++) bud[i] += b[i] * p.count; chars += p.count; maxLv = Math.max(maxLv, p.level); }
   let total = 0, creatures = 0; const warn = [];
-  for (const e of state.enc) { const m = byKey.get(e.key); if (!m) continue; total += xpOf(m) * e.count; creatures += e.count; if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
+  for (const e of state.enc) { const m = byKey.get(e.key); if (!m) continue; total += xpOf(m) * e.count; creatures += e.count; if (!xpOf(m)) warn.push(`${m.name} มี CR ${crStr(m)} ไม่มีค่า XP ในตาราง จึงนับเป็น 0 XP`); if (hpOdd(m)) warn.push(`${m.name} HP คือ "${hpOdd(m)}" ในคำสั่งใส่ไว้ ${hpOf(m)} แก้เลขหลัง -hp ก่อนวาง`); if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
   if (chars && creatures > chars * 2) warn.push('มอนมากกว่า 2 ตัวต่อ Character ควรใช้มอนที่ล้มง่าย โดยเฉพาะปาร์ตี้ Level 1–2');
   $('#partySum').textContent = `${chars} Character`;
   $('#xpTotal').textContent = fmt(total) + ' XP';
@@ -162,8 +162,8 @@ function sbHtml(m, cmds) {
   const sn = spellNames(m);
   return `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}</div>
     <p><b>AC</b> ${esc(acText(m))} · <b>Initiative</b> ${sgn(init.mod)}${init.adv ? ' (Adv)' : ''}</p>
-    <p><b>HP</b> ${hpOf(m)}${hpFormula(m) ? ` (${esc(hpFormula(m))})` : ''} · <b>Speed</b> ${esc(speedText(m))}</p>
-    <div class="ab">${ABIL.map(a => `<div><small>${a.toUpperCase()}</small>${m[a] ?? 10} (${sgn(mod(m[a]))})</div>`).join('')}</div>
+    <p><b>HP</b> ${hpOdd(m) ? esc(hpOdd(m)) : hpOf(m)}${hpFormula(m) ? ` (${esc(hpFormula(m))})` : ''} · <b>Speed</b> ${esc(speedText(m))}</p>
+    <div class="ab">${ABIL.map(a => `<div><small>${a.toUpperCase()}</small>${esc(typeof m[a] === 'object' ? m[a]?.special ?? 10 : m[a] ?? 10)} (${sgn(mod(m[a]))})</div>`).join('')}</div>
     ${sv ? `<p><b>Saves</b> ${esc(sv)}</p>` : ''}${sk ? `<p><b>Skills</b> ${esc(sk)}</p>` : ''}
     ${m.vulnerable ? `<p><b>Vulnerabilities</b> ${esc(listJoin(m.vulnerable, 'vulnerable'))}</p>` : ''}
     ${m.resist ? `<p><b>Resistances</b> ${esc(listJoin(m.resist, 'resist'))}</p>` : ''}

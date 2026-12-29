@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=7';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=8';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -31,7 +31,7 @@ function resistArgs(m, prop, flag, notes) {
 function damageFrom(raw, cond, flat) {
   const parts = [];
   // flat: นับดาเมจที่เป็นเลขตายตัวด้วย เฉพาะที่ขึ้นต้นผลหรือตามหลัง plus/and เช่น Bite ของ Bat (1 Piercing damage)
-  const T = '\\s*((?:[A-Za-z]+(?:, or |, | or ))*)([A-Za-z]+) damage', D = '\\{@damage ([^}]+)\\}\\)?';
+  const T = '\\s*(?:Mega )?((?:[A-Za-z]+(?:, or |, | or ))*)([A-Za-z]+) [Dd]amage', D = '\\{@(?:damage|dice) ([^}]+)\\}\\)?';
   const re = new RegExp(flat ? `(?:${D}|(?<=^\\s*|\\bplus |\\band )(\\d+) )${T}` : `${D}()${T}`, 'g');
   let x;
   while ((x = re.exec(raw))) {
@@ -44,6 +44,12 @@ function damageFrom(raw, cond, flat) {
     const after = strip(raw.slice(re.lastIndex).split(/[.;]/)[0]);
     if (parts.length && /^\s*,?\s*(if|while|when|against|to a)\b/i.test(after) ) { cond?.push(`+${dice} ${type} ${after.trim().replace(/^,\s*/, '')}`); continue; }
     parts.push(/[+-]/.test(dice) ? `(${dice})[${type}]` : `${dice}[${type}]`);
+  }
+  if (!parts.length && flat) { // ไม่ได้บอกชนิดติดกับตัวเลข เช่น "damage of a type chosen by the cataclysm: Acid, Cold, …" หรือ "(1d6) Piercing."
+    const y = /\{@damage ([^}]+)\}\)?\s*((?:[Dd]amage\b|[A-Za-z]+\s*[.,]|\.)[^{]{0,130})/.exec(raw);
+    if (y) { const t = (/^[Dd]amage (?:of|\. )?.*\btypes?\b/.test(y[2]) || !/^[Dd]amage/.test(y[2]) ? y[2] : '').toLowerCase().match(/[a-z]+/g)?.filter(w => DMG_TYPES.includes(w)) || [], d = y[1].replace(/\s+/g, ''), all = [...new Set(t)];
+      if (all.length > 1) cond?.push(`${all.join('/')} (choose)`);
+      if (all.length || flat === 'any') return `${/[+-]/.test(d) ? `(${d})` : d}${all.length ? `[${all[0]}]` : ''}`; }
   }
   return parts.join('+');
 }
@@ -58,7 +64,7 @@ export function parseAction(a) {
   if (hit) {
     const hitPart = raw.split(/\{@h\}/)[1] ?? raw;
     const cond = [];
-    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond, true);
+    const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond, 'any');
     const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
     return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };
   }
@@ -101,7 +107,7 @@ export function buildCommands(m, opt = {}) {
   const args = [];
 
   // ค่า Ability
-  for (const ab of ABIL) if ((m[ab] ?? 10) !== 10) args.push(`-${ABIL_FULL[ab]} ${m[ab]}`);
+  for (const ab of ABIL) if (typeof m[ab] === 'number' && m[ab] !== 10) args.push(`-${ABIL_FULL[ab]} ${m[ab]}`);
   args.push(`-pb ${pb}`);
   // Save: ตรงกับ mod+PB = proficient, ไม่ตรง = ใช้ effect ปรับ
   const saveFix = [];

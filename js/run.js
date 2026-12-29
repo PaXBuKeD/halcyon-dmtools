@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=7';
-import { rich, inline } from './rich.js?v=7';
-import { actionsOf, clean } from './avrae.js?v=7';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL } from './render.js?v=8';
+import { rich, inline } from './rich.js?v=8';
+import { actionsOf, clean } from './avrae.js?v=8';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -77,7 +77,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
     return `<div class="card stack mon"><div class="mon-h"><div><h2>${esc(c.name)}</h2><p class="muted">${esc([c.name.replace(/\d+$/, '') !== m.name && m.name, `${sizeOf(m)} ${typeOf(m)}`, `CR ${crStr(m)}`, srcOf(m)].filter(Boolean).join(' · '))}</p></div>
       <div class="row"><button class="pri" data-do="turn">เริ่มตาตัวนี้</button><button data-do="dead">${c.dead ? 'กลับมาสู้' : 'ล้มแล้ว'}</button></div></div>
       ${msg ? `<p class="note" role="status">${esc(msg)}</p>` : ''}
-      <p class="nums"><span>AC <b>${esc(acText(m))}</b></span><span>HP เต็ม <b>${hpOf(m)}</b></span><span>Speed <b>${esc(speedText(m))}</b></span></p>
+      <p class="nums"><span>AC <b>${esc(acText(m))}</b></span><span>HP เต็ม <b>${esc(hpOdd(m) || hpOf(m))}</b></span><span>Speed <b>${esc(speedText(m))}</b></span></p>
       ${defs.length ? `<p class="defs">${defs.map(([k, v]) => `<b>${k}</b> ${esc(v)}`).join('<br>')}</p>` : ''}
       <div class="uses">${pips('re', 1, c, 'Reaction')}${c.la ? pips('la', c.la, c, 'Legendary Action') : ''}${lr.map(t => pips('t:' + strip(t.name), perDay(t.name), c, strip(t.name).replace(/\s*\(.*/, ''))).join('')}</div>
       <div class="abs">${ABIL.map(ab => copy(`!i os ${nm} ${ab}`, `${ab.toUpperCase()} ${bonus(ab)}`)).join('')}</div>

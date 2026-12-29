@@ -1,5 +1,5 @@
 // สุ่ม Encounter ตามถิ่นให้พอดีงบ XP (Dungeon Master's Guide 2024)
-import { xpOf, crNum, baseType } from './render.js?v=18';
+import { xpOf, crNum, baseType } from './render.js?v=19';
 
 const rnd = n => Math.floor(Math.random() * n);
 const pickW = (arr, w) => { const t = arr.reduce((s, x) => s + w(x), 0); let r = Math.random() * t; for (const x of arr) { r -= w(x); if (r <= 0) return x; } return arr[arr.length - 1]; };

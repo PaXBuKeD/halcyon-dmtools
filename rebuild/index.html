@@ -11,6 +11,7 @@
 <style>
 /* หน้าตรวจใช้สไตล์ของ Halcyon Desk แต่ใช้สีและตัวอักษรของเว็บ DM */
 :root{color-scheme:light dark;--bg:light-dark(#f4ecdc,#15120f);--panel:light-dark(#fffaf0,#201b16);--up:light-dark(#efe5d0,#2c241c);--ink:light-dark(#2a2018,#efe4d0);--mut:light-dark(#6d5d47,#a8977c);--line:light-dark(#dccbab,#3a3026);--brass:light-dark(#8f6508,#e0b04a);--sky:light-dark(#a3461a,#f0935c);--bad:light-dark(#a8321e,#ff7a5c);--ok:light-dark(#35702f,#7cc26f);--code:light-dark(#efe5d0,#0f0d0b)}
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#f4ecdc;--panel:#fffaf0;--up:#efe5d0;--ink:#2a2018;--mut:#6d5d47;--line:#dccbab;--brass:#8f6508;--sky:#a3461a;--bad:#a8321e;--ok:#35702f;--code:#efe5d0}} /* เบราว์เซอร์รุ่นเก่า (iOS ก่อน 17.5) ใช้สีธีมสว่าง */
 body{font-family:Sarabun,"Noto Sans Thai",system-ui,sans-serif}h1{font-family:"Bai Jamjuree",Sarabun,sans-serif;font-weight:700}
 input,textarea,code,.post{background:var(--code);color:var(--ink)}textarea{border:1px solid var(--line);border-radius:6px;padding:8px 11px}
 button.main,.btnlink.main{background:#b4521f;border-color:#b4521f;color:#fff}#toast{color:var(--bg)}

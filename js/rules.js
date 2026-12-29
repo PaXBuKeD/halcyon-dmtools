@@ -110,7 +110,7 @@ export const RULES = [
   ['Burning', 'haz', 'ไฟไหม้ ติดไฟ', ['1d4 Fire ทุกเริ่มตา', 'ใช้ Action ล้มตัวลงกลิ้ง (ติด Prone) เพื่อดับ หรือโดนน้ำ']],
   ['Extreme Cold', 'haz', 'หนาว หิมะ', ['ต่ำกว่า −18°C (0°F): จบทุกชั่วโมง Constitution Save DC 10 ไม่ผ่านได้ Exhaustion 1 ระดับ', 'มี Resistance หรือ Immunity ต่อ Cold ผ่านเสมอ']],
   ['Extreme Heat', 'haz', 'ร้อน ทะเลทราย', ['เกิน 38°C (100°F) และไม่มีน้ำดื่ม: จบทุกชั่วโมง Constitution Save ไม่ผ่านได้ Exhaustion 1 ระดับ', 'DC เริ่มที่ 5 เพิ่มชั่วโมงละ 1 / ใส่ Medium หรือ Heavy Armor เป็น Disadvantage', 'มี Resistance หรือ Immunity ต่อ Fire ผ่านเสมอ']],
-  ['Frigid Water', 'haz', 'น้ำเย็น แช่', ['แช่ได้เท่ากับค่า Constitution (นาที)', 'หลังจากนั้นทุกนาที Constitution Save DC 10 ไม่ผ่านได้ Exhaustion 1 ระดับ']],
+  ['Frigid Water', 'haz', 'น้ำเย็น แช่', ['แช่ได้เท่ากับค่า Constitution (นาที)', 'หลังจากนั้นทุกนาที Constitution Save DC 10 ไม่ผ่านได้ Exhaustion 1 ระดับ', 'มี Resistance หรือ Immunity ต่อ Cold ผ่านเสมอ']],
   ['Heavy Precipitation', 'haz', 'ฝน หิมะตก', ['ทั้งพื้นที่เป็น Lightly Obscured และ Wisdom (Perception) ทุกแบบเป็น Disadvantage', 'ฝนหนักดับไฟที่ไม่มีที่บัง']],
   ['Strong Wind', 'haz', 'ลมแรง พายุทราย', ['อาวุธระยะไกล: Disadvantage / ดับไฟและพัดหมอกหาย', 'ตัวที่บินต้องลงพื้นก่อนจบตา ไม่งั้นตก']],
   ['Slippery Ice', 'haz', 'น้ำแข็ง ลื่น', ['เป็น Difficult Terrain', 'เข้าครั้งแรกหรือเริ่มตาบนนั้น: Dexterity Save DC 10 ไม่ผ่านติด Prone']],

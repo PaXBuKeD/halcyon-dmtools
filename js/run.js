@@ -1,19 +1,24 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=13';
-import { rich, inline } from './rich.js?v=13';
-import { actionsOf, clean } from './avrae.js?v=13';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=14';
+import { rich, inline } from './rich.js?v=14';
+import { actionsOf, clean } from './avrae.js?v=14';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 const lines = l => l.length > 1 ? '!multiline\n' + l.join('\n') : l[0];
 const TYPES = d => [...new Set([...String(d).matchAll(/\[(\w+)\]/g)].map(x => x[1]))];
 
+/** ชื่อของแต่ละแถวใน Encounter: ชื่อซ้ำกัน (เช่นมอนชื่อเดียวกันจากสองเล่ม) เติมตัวอักษรให้ต่างกัน เพราะ Avrae ไม่รับชื่อซ้ำ */
+export function rowNames(enc, byKey) {
+  const used = new Set();
+  return enc.map(e => { const m = byKey.get(e.key); if (!m) return ''; const base = clean(e.name) || clean(m.name); let n = base; for (let c = 66; used.has(n.toLowerCase()); c++) n = `${base} ${c < 91 ? String.fromCharCode(c) : c}`; used.add(n.toLowerCase()); return n; });
+}
 /** ชื่อใน Avrae ของมอนแต่ละตัว ตรงกับที่ !i add ตั้งให้ (ชื่อเดียว = ไม่มีเลข, หลายตัว = เติมเลขจากเลขว่างตัวแรก) */
 export function rosterOf(enc, byKey, taken = []) {
-  const used = new Set(taken.map(x => x.toLowerCase())), out = [];
-  for (const e of enc) {
-    const m = byKey.get(e.key); if (!m) continue; const base = clean(e.name || m.name);
+  const used = new Set(taken.map(x => x.toLowerCase())), out = [], names = rowNames(enc, byKey);
+  for (const [k, e] of enc.entries()) {
+    const m = byKey.get(e.key); if (!m) continue; const base = names[k];
     for (let i = 0, n = 1; i < e.count; i++) {
       let name = base; if (e.count > 1) { while (used.has((base + n).toLowerCase())) n++; name = base + n; }
       used.add(name.toLowerCase()); out.push({ id: Math.random().toString(36).slice(2, 9), key: e.key, name, dead: false, used: {} });

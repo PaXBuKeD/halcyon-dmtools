@@ -30,3 +30,6 @@ for (const n of ['Goblin Warrior', 'Adult Red Dragon', 'Lich', 'Bandit Captain',
   const m = b.list.find(x => x.name === n && x.source === 'XMM'); if (!m) { console.log('ไม่เจอ', n); continue; }
   console.log('\n==', n); console.log(buildCommands(m, { count: n === 'Goblin Warrior' ? 4 : 1 }).lines.join('\n'));
 }
+// ชื่อซ้ำจากสองเล่มต้องไม่ชนกันใน Avrae
+{ const { rowNames, rosterOf } = await import('../js/run.js'); const by = new Map([['a', { name: 'Goblin' }], ['b', { name: 'Goblin' }], ['c', { name: 'Orc' }]]), enc = [{ key: 'a', count: 1, name: '' }, { key: 'b', count: 2, name: '' }, { key: 'c', count: 1, name: 'goblin' }, { key: 'x', count: 1, name: '' }];
+  const n = rowNames(enc, by); if (n.join() !== 'Goblin,Goblin B,goblin C,') throw new Error('ชื่อแถว ' + n); const r = rosterOf(enc, by).map(x => x.name.toLowerCase()); if (new Set(r).size !== 4) throw new Error('ชื่อซ้ำ ' + r); console.log('ชื่อไม่ซ้ำ ผ่าน'); }

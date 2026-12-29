@@ -1,5 +1,5 @@
 // ตรวจว่า Tally ต่อกับทุกระบบครบ และทดสอบเขียน Sheet (Worker ของ halcyon-desk เป็นคนตรวจ)
-import { gate, esc } from '../js/shell.js?v=9';
+import { gate, esc, stash, unstash, relogin } from '../js/shell.js?v=9';
 const DESK = new URL('../../halcyon-desk/', location.href).href, app = document.getElementById('app');
 const NAME = { notion: 'ทะเบียนตัวละคร (Notion)', key: 'บัญชีบอทของ Google', sheets: 'Google Sheets API', drive: 'Google Drive API', rebuild: 'คำขอ Rebuild (Notion)', tally: 'Webhook ของ Tally (forum ตัวละคร)', atlas: 'เมืองและสถานที่ของ Halcyon Atlas (Notion)', atlasNotes: 'โน้ตลับของ Halcyon Atlas (D1)', calendar: 'ปฏิทินวันว่าง DM (Google Sheet)', codex: 'สมุดบันทึก DM (D1 และเทพ ดินแดน ใน Notion)' };
 const input = t => `<input name="link" type="url" required placeholder="ลิงก์ Google Sheets ของไฟล์ทดสอบ" aria-label="${t}">`;
@@ -16,5 +16,6 @@ if (await gate(app, 'ตรวจระบบ')) {
   const $ = i => document.getElementById(i);
   $('again').onclick = () => check(call, MSG); check(call, MSG);
   $('to').onsubmit = e => { e.preventDefault(); const id = sheetId(e.target.link.value); $('tor').textContent = id ? '' : 'ลิงก์ Google Sheets ไม่ถูกต้อง'; if (id) window.open(`${DESK}#/t/${id}`, '_blank', 'noopener'); };
-  $('tw').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'), o = $('twr'); b.disabled = true; o.textContent = 'กำลังทดสอบ…'; try { const x = await call('POST', '/test-write', { link: e.target.link.value }); o.textContent = `✓ เขียนได้: ${x.name} DOWNTIME ${x.was || 0} → ${x.next} แล้วคืนค่าเดิม`; } catch (x) { o.textContent = '✕ ' + x.message; } b.disabled = false; };
+  $('tw').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'), o = $('twr'); b.disabled = true; o.textContent = 'กำลังทดสอบ…'; try { const x = await call('POST', '/test-write', { link: e.target.link.value }); o.textContent = `✓ เขียนได้: ${x.name} DOWNTIME ${x.was || 0} → ${x.next} แล้วคืนค่าเดิม`; } catch (x) { if (x.code === 'login') { stash('system', { link: e.target.link.value }); relogin(o); } else o.textContent = '✕ ' + x.message; } b.disabled = false; };
+  const old = unstash('system'); if (old?.link) $('tw').link.value = old.link;
 }

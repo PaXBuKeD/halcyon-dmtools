@@ -1,5 +1,5 @@
 // เนื้อหา DM Screen: กฎด่วน (ส่วนที่ดึงจากข้อมูลโหลดตอนใช้งาน) + กฎแคมเปญ Halcyon Chronicles
-import { esc, BUDGET, CR_XP } from './render.js?v=13';
+import { esc, BUDGET, CR_XP } from './render.js?v=14';
 
 const NOTION = id => `https://app.notion.com/p/${id}`;
 export const TIERS = [

@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=13';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=13';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=13';
-import { npcNames, TIERS } from './screen.js?v=13';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=13';
-import { regionPool, generate, swap } from './random.js?v=13';
-import { runPage, rosterOf } from './run.js?v=13';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=14';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=14';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=14';
+import { npcNames, TIERS } from './screen.js?v=14';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=14';
+import { regionPool, generate, swap } from './random.js?v=14';
+import { runPage, rosterOf, rowNames } from './run.js?v=14';
 import { ready, call } from './shell.js?v=9';
-import { lookupPages, items as loadItems } from './lookup.js?v=13';
-import { rich, inline, castHtml } from './rich.js?v=13';
+import { lookupPages, items as loadItems } from './lookup.js?v=14';
+import { rich, inline, castHtml } from './rich.js?v=14';
 
 {
 const $ = s => document.querySelector(s);
@@ -108,7 +108,7 @@ function renderParty() {
     ${state.party.length > 1 ? `<button data-prm="${i}" aria-label="ลบ">✕</button>` : ''}</div>`).join('');
   calc();
 }
-$('#party').addEventListener('input', e => { const t = e.target; if (t.dataset.p == null) return; state.party[t.dataset.p][t.dataset.f] = Math.max(1, Math.min(t.dataset.f === 'level' ? 20 : 12, +t.value || 1)); save(); calc(); });
+$('#party').addEventListener('input', e => { const t = e.target; if (t.dataset.p == null) return; state.party[t.dataset.p][t.dataset.f] = Math.max(1, Math.min(t.dataset.f === 'level' ? 20 : 12, Math.floor(+t.value) || 1)); save(); calc(); });
 $('#party').addEventListener('click', e => { const b = e.target.closest('[data-prm]'); if (!b) return; state.party.splice(+b.dataset.prm, 1); save(); renderParty(); });
 $('#addParty').onclick = () => { state.party.push({ count: 1, level: state.party.at(-1)?.level || 1 }); save(); renderParty(); };
 
@@ -197,11 +197,12 @@ function addEnc(k) {
 }
 function rerollHp(e) { const m = byKey.get(e.key); e.hp = Array.from({ length: e.count }, () => rollDice(hpFormula(m)) ?? hpOf(m)); }
 function renderEnc() {
+  const names = rowNames(state.enc, byKey);
   const rows = state.enc.map((e, i) => {
     const m = byKey.get(e.key);
     if (!m) return `<div class="erow"><span></span><div class="muted">${esc(e.key.split('|')[0])} (ไม่อยู่ในแหล่งที่โหลด)</div><span></span><button data-erm="${i}">✕</button></div>`;
     return `<div class="erow"><input type="number" min="1" max="25" value="${e.count}" data-e="${i}" data-f="count" aria-label="จำนวน">
-      <div><input type="text" value="${esc(e.name)}" placeholder="${esc(m.name)}" data-e="${i}" data-f="name" aria-label="ชื่อใน Avrae">
+      <div><input type="text" value="${esc(e.name)}" placeholder="${esc(e.name ? m.name : names[i])}" data-e="${i}" data-f="name" aria-label="ชื่อใน Avrae">
       <div class="row muted" style="margin-top:4px"><span>CR ${esc(crStr(m))} · ${fmt(xpOf(m) * e.count)} XP</span>
       <label class="row"><input type="checkbox" data-e="${i}" data-f="hidden" ${e.hidden ? 'checked' : ''}> ซ่อน HP/AC</label>
       <label class="row"><input type="checkbox" data-e="${i}" data-f="roll" ${e.roll ? 'checked' : ''}> ทอย HP</label>
@@ -228,10 +229,11 @@ $('#clearEnc').onclick = () => { state.enc = []; save(); renderEnc(); };
 function renderAvrae() {
   const blocks = [];
   if ($('#optBegin').checked) blocks.push({ title: 'เริ่ม Combat', lines: ['!i begin'] });
-  for (const e of state.enc) {
+  const names = rowNames(state.enc, byKey);
+  for (const [i, e] of state.enc.entries()) {
     const m = byKey.get(e.key); if (!m) continue;
-    const r = buildCommands(m, { count: e.count, name: e.name, hidden: e.hidden, rolledHp: e.roll ? e.hp : null });
-    blocks.push({ title: `${e.count}× ${e.name || m.name}`, lines: r.lines });
+    const r = buildCommands(m, { count: e.count, name: names[i], hidden: e.hidden, rolledHp: e.roll ? e.hp : null });
+    blocks.push({ title: `${e.count}× ${names[i]}`, lines: r.lines });
   }
   if (!state.enc.length) { $('#avrae').innerHTML = ''; return; }
   let html = '<h3>คำสั่ง Avrae</h3>';
@@ -250,10 +252,10 @@ function renderAvrae() {
 
 /* ---------- บันทึก Encounter ---------- */
 function renderSaved() {
-  $('#savedEnc').innerHTML = '<option value="">เปิดที่บันทึกไว้…</option>' + Object.keys(state.saved).map(k => `<option>${esc(k)}</option>`).join('') + (Object.keys(state.saved).length ? '<option value="@del">— ลบที่เลือกล่าสุด —</option>' : '');
+  $('#savedEnc').innerHTML = '<option value="">เปิดที่บันทึกไว้…</option>' + Object.keys(state.saved).map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('') + (Object.keys(state.saved).length ? '<option value="@del">— ลบที่เลือกล่าสุด —</option>' : '');
 }
 let lastLoaded = '';
-$('#saveEnc').onclick = () => { const n = $('#encName').value.trim() || `Encounter ${Object.keys(state.saved).length + 1}`; state.saved[n] = structuredClone({ party: state.party, enc: state.enc }); $('#encName').value = n; save(); renderSaved(); };
+$('#saveEnc').onclick = () => { let i = 1; while (state.saved[`Encounter ${i}`]) i++; const n = $('#encName').value.trim() || `Encounter ${i}`; state.saved[n] = structuredClone({ party: state.party, enc: state.enc }); $('#encName').value = n; save(); renderSaved(); };
 $('#savedEnc').onchange = e => {
   const v = e.target.value;
   if (v === '@del') { if (lastLoaded) { delete state.saved[lastLoaded]; lastLoaded = ''; save(); } renderSaved(); return; }
@@ -269,7 +271,7 @@ function fillRegionSelect() {
   const cur = $('#rRegion').value || ls.get('rregion', 'automarath');
   const groups = [...new Set(REGIONS.map(r => r.group))];
   $('#rRegion').innerHTML = groups.map(g => `<optgroup label="${esc(g === 'Ruunkai' ? 'Novia · สมาพันธ์ Ruunkai' : g)}">${REGIONS.filter(r => r.group === g).map(r => `<option value="${r.id}">${esc(r.name)}</option>`).join('')}</optgroup>`).join('');
-  $('#rRegion').value = cur;
+  $('#rRegion').value = cur; if (!$('#rRegion').value) $('#rRegion').selectedIndex = 0;
 }
 function rOpts() {
   const t = rState.types;
@@ -363,7 +365,7 @@ const run = runPage({ box: $('#runBox'), ls, monster: k => byKey.get(k), srcOf: 
 const toRun = add => { run.fill(rosterOf(state.enc, byKey, add ? run.names() : []), add); $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 $('#toRun').onclick = () => { if (!state.enc.some(e => byKey.has(e.key))) return; if (run.count) { $('#runAsk').hidden = false; $('#runDup').textContent = ''; $('#runN').textContent = run.count; } else toRun(false); };
 $('#runNew').onclick = () => toRun(false); $('#runAdd').onclick = () => { // มอนตัวเดียวชื่อซ้ำ Avrae จะไม่ยอมเพิ่ม
-  const have = new Set(run.names().map(n => n.toLowerCase())), dup = state.enc.filter(e => e.count === 1).map(e => e.name || byKey.get(e.key)?.name || '').filter(n => have.has(n.toLowerCase()));
+  const have = new Set(run.names().map(n => n.toLowerCase())), all = rowNames(state.enc, byKey), dup = all.filter((_, i) => state.enc[i].count === 1).filter(n => have.has(n.toLowerCase()));
   if (dup.length) { $('#runDup').textContent = `มี ${dup.join(', ')} อยู่แล้ว ตั้งชื่ออื่นในช่องชื่อมอนก่อน แล้วคัดลอกคำสั่งใหม่`; return; } toRun(true); }; $('#runGo').onclick = () => { $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 
 /* ---------- เปิดหา (js/lookup.js) ---------- */

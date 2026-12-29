@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=12';
-import { rich, inline } from './rich.js?v=12';
-import { actionsOf, clean } from './avrae.js?v=12';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=13';
+import { rich, inline } from './rich.js?v=13';
+import { actionsOf, clean } from './avrae.js?v=13';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -68,17 +68,17 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
   const pips = (k, n, c, label) => { const u = c.used[k] || 0; return `<span class="use"><span>${esc(label)}</span>${Array.from({ length: n }, (_, i) => `<button class="pip ${i < n - u ? 'on' : ''}" data-pip="${esc(k)}" data-n="${n}" data-i="${i}" aria-label="${esc(label)} ${i < n - u ? 'ยังเหลือ กดเพื่อใช้' : 'ใช้แล้ว กดเพื่อคืน'}"></button>`).join('')}</span>`; };
 
   function card(c, m, a) {
-    const tg = targets(), re = a.recharge, day = a.day, k = `a:${a.group}:${a.use || a.name}`;
-    const spent = (re && c.used[k]) || (day && (c.used[k] || 0) >= day), use = re || day ? [k, re ? 1 : day] : a.group === 'LA' && c.la ? ['la', c.la] : a.group === 'R' ? ['re', 1] : null;
+    const tg = targets(), re = a.recharge, day = a.day || +a.rest, k = `a:${a.group}:${a.use || a.name}`;
+    const spent = (re && c.used[k]) || (day && (c.used[k] || 0) >= day), use = re || day ? [k, re ? 1 : day] : /^[LM]A$/.test(a.group) && c.la ? ['la', c.la, a.cost] : a.group === 'R' ? ['re', 1] : null;
     const btn = !a.dmg ? a.kind === 'attack' ? copy(`${attackCmd(c.name, { ...a, av: a.name }, [], st)} custom -b ${a.hit}${tg.map(([n]) => ` -t ${q(n)}`).join('')}`, 'คัดลอกทอยโจมตี', use, { cls: 'pri' }) : '' : a.kind === 'save' ? copy(saveCmd(a, tg), tg.length > 1 ? `ให้ทุกเป้าทอย ${a.save} Save` : `ทอย ${a.save} Save`) + copy(attackCmd(c.name, a, tg, st), 'ใส่ Damage', use, { cls: 'pri' })
       : copy(attackCmd(c.name, a, tg, st), 'คัดลอกคำสั่ง', use, { cls: 'pri' });
     const only = !a.dmg && a.kind === 'save' ? copy(saveCmd(a, tg), `ทอย ${a.save} Save`) : '';
-    return `<article class="act ${a.sub ? 'sub ' : ''}${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${a.sub ? '' : re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><div class="prose">${rich(a.entries)}</div>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
+    return `<article class="act ${a.sub ? 'sub ' : ''}${spent ? 'spent' : ''}"><div class="act-h"><b>${esc(a.title)}</b>${a.sub ? '' : re ? pips(k, 1, c, 'Recharge ' + re) : day ? pips(k, day, c, a.rest ? '1/Rest' : `${day}/Day`) : ''}<span class="act-b">${btn}${only}</span></div><div class="prose">${rich(a.entries)}</div>${a.kind === 'save' && a.dmg && !tg.length ? '<p class="muted">เลือกเป้าด้านบนก่อน ถึงจะมีปุ่มทอย Save</p>' : ''}</article>`;
   }
   function detail(c) {
     const m = monster(c.key); if (!m) return `<div class="card"><h2>${esc(c.name)}</h2><p>${loading ? 'กำลังโหลดข้อมูลมอน…' : 'ไม่มีมอนตัวนี้ในแหล่งข้อมูลที่เปิดไว้ เปิดเล่มนั้นที่หน้าแหล่งข้อมูลมอน'}</p></div>`;
-    c.la = m.legendary?.length ? m.legendaryActions || 3 : 0;
-    const acts = actionsOf(m), sp = spellsOf(m), tg = targets(), G = [['', 'Action'], ['BA', 'Bonus Action'], ['R', 'Reaction'], ['LA', 'Legendary Action']];
+    c.la = m.legendary?.length || [].concat(m.spellcasting || []).some(x => x.displayAs === 'legendary') ? m.legendaryActions || 3 : 0;
+    const acts = actionsOf(m), sp = spellsOf(m), tg = targets(), G = [['', 'Action'], ['BA', 'Bonus Action'], ['R', 'Reaction'], ['LA', 'Legendary Action'], ['MA', 'Mythic Action']];
     const lr = (m.trait || []).filter(t => perDay(t.name)), multi = acts.find(a => a.kind === 'multi'), nm = q(c.name);
     const bonus = (ab) => { const v = m.save?.[ab]; return v != null ? strip(String(v)) : sgn(mod(m[ab])); };
     const sk = Object.entries(m.skill || {}).filter(([k]) => k !== 'other');
@@ -118,7 +118,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
     if (was) [...box.querySelectorAll('button,input,select')].find(x => same(x, was))?.focus({ preventScroll: true });
   }
   const put = async (t, b, use) => { try { await navigator.clipboard.writeText(t); } catch { const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); }
-    if (use) { const c = cur(); c.used[use[0]] = Math.min(use[1], (c.used[use[0]] || 0) + 1); save(); }
+    if (use) { const c = cur(); c.used[use[0]] = Math.min(use[1], (c.used[use[0]] || 0) + (use[2] || 1)); save(); }
     const o = b.textContent, i = b.dataset.cp; if (use) draw(); const e = i != null ? box.querySelector(`[data-cp="${i}"]`) || b : b; e.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { if (e.isConnected) e.textContent = o; }, 1200); };
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, c = cur();

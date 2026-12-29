@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=12';
-import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, spellNames, acOf } from './render.js?v=12';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=12';
-import { npcNames, TIERS } from './screen.js?v=12';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=12';
-import { regionPool, generate, swap } from './random.js?v=12';
-import { runPage, rosterOf } from './run.js?v=12';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=13';
+import { esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=13';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=13';
+import { npcNames, TIERS } from './screen.js?v=13';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=13';
+import { regionPool, generate, swap } from './random.js?v=13';
+import { runPage, rosterOf } from './run.js?v=13';
 import { ready, call } from './shell.js?v=9';
-import { lookupPages, items as loadItems } from './lookup.js?v=12';
-import { rich, inline } from './rich.js?v=12';
+import { lookupPages, items as loadItems } from './lookup.js?v=13';
+import { rich, inline, castHtml } from './rich.js?v=13';
 
 {
 const $ = s => document.querySelector(s);
@@ -162,25 +162,27 @@ document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== '
 let sbKey = null;
 function sbHtml(m, cmds) {
   const pb = pbOf(m), init = initMod(m);
-  const sec = (title, arr) => arr?.length ? `<h3>${title}</h3><div class="prose">${arr.map(a => rich({ name: strip(a.name || ''), entries: a.entries })).join('')}</div>` : '';
-  const sv = Object.entries(m.save || {}).map(([k2, v]) => `${k2.toUpperCase()} ${v}`).join(', ');
-  const sk = Object.entries(m.skill || {}).filter(([k2]) => k2 !== 'other').map(([k2, v]) => `${k2} ${v}`).join(', ');
-  const spells = (m.spellcasting || []).map(sc => rich({ name: strip(sc.name || 'Spellcasting'), entries: sc.headerEntries || [''] })).join('');
-  const sn = spellNames(m);
-  return `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}</div>
-    <p><b>AC</b> ${esc(acText(m))} · <b>Initiative</b> ${sgn(init.mod)}${init.adv ? ' (Adv)' : ''}</p>
+  const ent = a => rich({ name: strip(a.name || ''), entries: a.entries }), cast = as => [].concat(m.spellcasting || []).filter(sc => (sc.displayAs || 'trait') === as).map(castHtml).join('');
+  const sec = (title, k, as, head) => { const c = as ? cast(as) : ''; return m[k]?.length || c ? `<h3>${title}</h3><div class="prose">${head ? rich(head) : ''}${(m[k] || []).map(ent).join('')}${c}</div>` : ''; };
+  const sv = Object.entries(m.save || {}).map(([k2, v]) => k2 === 'special' ? strip(v) : `${k2.toUpperCase()} ${v}`).join(', ');
+  const sk = Object.entries(m.skill || {}).flatMap(([k2, v]) => k2 !== 'other' ? [`${k2} ${v}`] : v.map(o => 'เลือกหนึ่ง: ' + Object.entries(o.oneOf || {}).map(x => x.join(' ')).join(' / '))).join(', ');
+  const gear = (m.gear || m.attachedItems || []).map(g => (g.quantity > 1 ? `${g.quantity} × ` : '') + inline(`{@item ${g.item || g}}`).replace(/>([a-z])/, (_, c) => '>' + c.toUpperCase())).join(', ');
+  const la = m.legendary?.length || cast('legendary') ? m.legendaryActions || 3 : 0, lair = m.legendaryActionsLair;
+  return `<h2>${esc(m.name)}</h2><div class="muted">${esc(sizeOf(m))} ${esc(typeOf(m))}${alignText(m) ? ', ' + esc(alignText(m)) : ''} · ${esc(srcName[m._from] || m.source)}</div>
+    <p><b>AC</b> ${esc(acText(m))} · <b>Initiative</b> ${sgn(init.mod)}${init.adv ? ' (Adv)' : init.dis ? ' (Dis)' : ''}</p>
     <p><b>HP</b> ${hpOdd(m) ? esc(hpOdd(m)) : hpOf(m)}${hpFormula(m) ? ` (${esc(hpFormula(m))})` : ''} · <b>Speed</b> ${esc(speedText(m))}</p>
     <div class="ab">${ABIL.map(a => `<div><small>${a.toUpperCase()}</small>${esc(typeof m[a] === 'object' ? m[a]?.special ?? 10 : m[a] ?? 10)} (${sgn(mod(m[a]))})</div>`).join('')}</div>
     ${sv ? `<p><b>Saves</b> ${esc(sv)}</p>` : ''}${sk ? `<p><b>Skills</b> ${esc(sk)}</p>` : ''}
     ${m.vulnerable ? `<p><b>Vulnerabilities</b> ${esc(listJoin(m.vulnerable, 'vulnerable'))}</p>` : ''}
     ${m.resist ? `<p><b>Resistances</b> ${esc(listJoin(m.resist, 'resist'))}</p>` : ''}
     ${m.immune ? `<p><b>Immunities</b> ${esc(listJoin(m.immune, 'immune'))}${condImm(m) ? '; ' + esc(condImm(m)) : ''}</p>` : condImm(m) ? `<p><b>Condition Immunities</b> ${esc(condImm(m))}</p>` : ''}
+    ${gear ? `<p><b>Gear</b> ${gear}</p>` : ''}
     <p><b>Senses</b> ${esc(sensesText(m))}</p><p><b>Languages</b> ${esc(langText(m) || '—')}</p>
-    <p><b>CR</b> ${esc(crStr(m))} (XP ${fmt(xpOf(m))}; PB +${pb})</p>
-    ${sec('Traits', m.trait)}${spells}${sn.length ? `<p>Spell: ${sn.map(n => inline(`{@spell ${n}}`)).join(', ')}</p>` : ''}
-    ${sec('Actions', m.action)}${sec('Bonus Actions', m.bonus)}${sec('Reactions', m.reaction)}
-    ${m.legendary ? `<h3>Legendary Actions</h3>${m.legendaryHeader ? `<p>${esc(entriesText(m.legendaryHeader))}</p>` : ''}` + m.legendary.map(a => rich({ name: strip(a.name || ''), entries: a.entries })).join('') : ''}
-    ${sec('Mythic Actions', m.mythic)}
+    <p><b>CR</b> ${esc(crStr(m))} (XP ${fmt(xpOf(m))}${lairXp(m) ? `, ใน Lair ${fmt(lairXp(m))}` : ''}; PB ${m.pbNote && !/^\+?\d+$/.test(m.pbNote) ? esc(m.pbNote) : '+' + pb})</p>
+    ${sec('Traits', 'trait', 'trait')}${sec('Actions', 'action', 'action')}${sec('Bonus Actions', 'bonus', 'bonus')}${sec('Reactions', 'reaction', 'reaction', m.reactionHeader)}
+    ${la ? sec('Legendary Actions', 'legendary', 'legendary', m.legendaryHeader || [`ใช้ได้ ${la} ครั้งต่อรอบ${lair ? ` (${lair} ครั้ง ${m.legendaryActionsLairCondition ? strip(m.legendaryActionsLairCondition) : 'ใน Lair'})` : ''} ทีละ 1 ท่าหลังจบเทิร์นของคนอื่น และได้คืนครบตอนเริ่มเทิร์นตัวเอง`]) : ''}
+    ${sec('Mythic Actions', 'mythic', 'mythic', m.mythicHeader)}
+    ${m.variant?.length ? `<h3>Variant</h3><div class="prose">${m.variant.map(ent).join('')}</div>` : ''}
     ${cmds ? '<h3>คำสั่ง Avrae</h3>' + buildCommands(m).lines.map((l, i) => `<div class="cmd"><button data-copy="sbc${i}">คัดลอก</button><pre id="sbc${i}">${esc(l)}</pre></div>`).join('') : ''}`;
 }
 function openSB(k) { const m = byKey.get(k); if (!m) return; sbKey = k; $('#sb').innerHTML = sbHtml(m, true); $('#dlg').showModal(); }
@@ -373,14 +375,17 @@ $('#lTier').innerHTML = TIERS.map((t, i) => `<option value="${i}">${t.tier} · L
 $('#lRoll').onclick = async () => {
   const t = TIERS[+$('#lTier').value];
   const gp = Math.round((t.min + Math.random() * (t.max - t.min)) / 10) * 10;
-  const items = (await loadItems()).map(x => x.raw).filter(i => ['XDMG', 'TCE', 'FTD'].includes(i.source) && RAR.includes(i.rarity)
+  const box = $('#lOut'); let all;
+  if (!box.querySelector('ul')) box.textContent = 'กำลังโหลดรายการของ';
+  try { all = await loadItems(); } catch { box.innerHTML = '<p class="muted">โหลดรายการของไม่สำเร็จ กดสุ่มใหม่อีกครั้ง</p>'; return; }
+  const items = all.map(x => x.raw).filter(i => ['XDMG', 'TCE', 'FTD'].includes(i.source) && RAR.includes(i.rarity)
     && !i.sentient && !/^(Manual of (Bodily Health|Gainful Exercise|Quickness of Action)|Tome of (Clear Thought|Leadership and Influence|Understanding)|Deck of Many Things)$/i.test(i.name));
   const cap = RAR.indexOf(t.rarity.toLowerCase());
-  const pickFrom = f => { const a = items.filter(f); return a[Math.floor(Math.random() * a.length)]; };
+  const got = new Set(), pickFrom = f => { const a = items.filter(i => f(i) && !got.has(i)), x = a[Math.floor(Math.random() * a.length)]; got.add(x); return x; }; // ไม่ให้ได้ของซ้ำในรอบเดียว
   const isCons = i => ['P', 'SC'].includes(String(i.type || '').split('|')[0]);
   const out = [pickFrom(i => RAR.indexOf(i.rarity) === cap && !isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) < cap && RAR.indexOf(i.rarity) >= Math.max(0, cap - 2) && !isCons(i)),
     pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i)), pickFrom(i => RAR.indexOf(i.rarity) <= cap && isCons(i))].filter(Boolean);
-  $('#lOut').innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><button type="button" class="ref" data-ref="item:${esc(i.name)}">${esc(i.name)}</button> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} ${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
+  box.innerHTML = `<p class="big">${fmt(gp)} GP</p><p class="muted">รวมทั้ง Party หลังสมาคมหัก 10% แล้ว แบ่งเท่ากัน</p><ul>${out.map((i, k) => `<li><button type="button" class="ref" data-ref="item:${esc(i.name)}">${esc(i.name)}</button> <span class="muted">${esc(i.rarity)}${i.reqAttune ? ' · Attunement' : ''} ${k === 0 ? ' · ระดับเพดาน (1 ชิ้น/Session)' : isCons(i) ? ' · Consumable' : ''}</span></li>`).join('')}</ul><p class="muted">ตัวเลือกให้ DM ปรับตามเนื้อเรื่อง ไม่ต้องแจกครบ</p>`;
 };
 
 /* ---------- NPC + ลูกเต๋า ---------- */

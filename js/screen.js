@@ -1,5 +1,5 @@
 // เนื้อหา DM Screen: กฎด่วน (ส่วนที่ดึงจากข้อมูลโหลดตอนใช้งาน) + กฎแคมเปญ Halcyon Chronicles
-import { esc, BUDGET, CR_XP } from './render.js?v=12';
+import { esc, BUDGET, CR_XP } from './render.js?v=13';
 
 const NOTION = id => `https://app.notion.com/p/${id}`;
 export const TIERS = [
@@ -64,5 +64,6 @@ const SYL = {
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export function npcNames(style, k = 6) {
   const [a, b, c] = SYL[style] || SYL.west;
-  return Array.from({ length: k }, () => `${pick(a)}${pick(b)} ${pick(c)}`);
+  const l = new Set(); while (l.size < k) l.add(`${pick(a)}${pick(b)} ${pick(c)}`);
+  return [...l];
 }

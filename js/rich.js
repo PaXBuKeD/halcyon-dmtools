@@ -1,5 +1,5 @@
 // แปลงข้อความในหนังสือเป็น HTML ที่อ่านง่าย: แยกย่อหน้า หัวข้อ รายการ ตาราง และทำชื่อ Condition, Spell, กฎ ให้กดดูได้ (data-ref)
-import { esc, tag } from './render.js?v=12';
+import { esc, tag, strip } from './render.js?v=13';
 
 const REF = { condition: 'rule', status: 'rule', disease: 'rule', action: 'rule', variantrule: 'rule', hazard: 'rule', spell: 'spell', item: 'item' };
 const DICE = new Set(['damage', 'dice', 'd20', 'hit', 'dc', 'scaledice', 'scaledamage', 'recharge', 'chance', 'autodice']);
@@ -51,6 +51,18 @@ export function spellHtml(s) {
 const ITYPE = { P: 'Potion', SC: 'Scroll', RG: 'Ring', RD: 'Rod', WD: 'Wand', ST: 'Staff', M: 'Weapon', R: 'Weapon', A: 'Ammunition', LA: 'Light Armor', MA: 'Medium Armor', HA: 'Heavy Armor', S: 'Shield', SCF: 'Spellcasting Focus', INS: 'Instrument' };
 const need = i => { const r = [].concat(i.requires || []); return !r.length ? '' : r.every(x => x.armor || /^(LA|MA|HA)/.test(x.type || '') || / Armor$|Mail$/.test(x.name || '')) ? 'Armor' : r.every(x => /^S(\||$)/.test(x.type || '') || x.name === 'Shield') ? 'Shield' : r.some(x => x.weapon || x.weaponCategory || /^[MR](\||$)/.test(x.type || '') || x.sword || x.axe || x.bow || x.name) ? 'Weapon' : ''; };
 export const itemType = i => i.staff ? 'Staff' : ITYPE[String(i.type || '').split('|')[0]] || need(i) || (i.staff ? 'Staff' : i.weapon || i.weaponCategory ? 'Weapon' : i.armor ? 'Armor' : i.wondrous ? 'Wondrous Item' : '');
+/** Spellcasting ของมอน: ข้อความนำ แล้วตามด้วย Spell แยกตามจำนวนครั้งเหมือนใน Stat Block */
+export function castHtml(sc) {
+  const hid = new Set(sc.hidden || []), out = [], ord = n => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th');
+  const add = (k, label, v) => { const l = [].concat(v || []).filter(x => !x.hidden).map(x => typeof x === 'string' ? x : x.entry || ''); if (l.length && !hid.has(k)) out.push(`<li><b>${label}:</b> ${l.map(inline).join(', ')}</li>`); };
+  add('constant', 'Constant', sc.constant); add('will', 'At Will', sc.will); add('ritual', 'Rituals', sc.ritual);
+  for (const [g, t] of Object.entries({ daily: 'Day', rest: 'Short Rest', restLong: 'Long Rest', weekly: 'Week', monthly: 'Month', yearly: 'Year' })) for (const [k, v] of Object.entries(sc[g] || {}).sort((a, b) => parseInt(b[0]) - parseInt(a[0]))) add(g, `${parseInt(k)}/${t}${/e$/.test(k) && [].concat(v).length > 1 ? ' Each' : ''}`, v);
+  for (const [k, v] of Object.entries(sc.recharge || {})) add('recharge', `Recharge ${k}${+k < 6 ? '–6' : ''}`, v);
+  for (const [k, v] of Object.entries(sc.charges || {})) add('charges', `${parseInt(k)} Charge${parseInt(k) > 1 ? 's' : ''}`, v);
+  for (const [k, v] of Object.entries(sc.legendary || {})) add('legendary', `Legendary (${parseInt(k)})`, v);
+  for (const [k, v] of Object.entries(sc.spells || {})) add('spells', k === '0' ? 'Cantrips (At Will)' : `${v.lower && v.lower !== +k ? ord(v.lower) + '–' : ''}${ord(+k)} Level${v.slots ? ` (${v.slots} slot${v.slots > 1 ? 's' : ''})` : ''}`, v.spells);
+  return rich({ name: strip(sc.name || 'Spellcasting'), entries: sc.headerEntries || [''] }) + (out.length ? `<ul>${out.join('')}</ul>` : '') + (sc.footerEntries ? rich(sc.footerEntries) : '');
+}
 /** ของธรรมดาที่ไม่ใช่ Magic Item: เปิดจากชื่อในคำอธิบาย */
 const GTYPE = { G: 'อุปกรณ์', AT: "Artisan's Tools", T: 'Tool', GS: 'Gaming Set', '$G': 'อัญมณี', '$A': 'งานศิลปะ', FD: 'อาหารและเครื่องดื่ม', MNT: 'สัตว์พาหนะ', AF: 'Ammunition' }, PROP = { '2H': 'Two-Handed', A: 'Ammunition', AF: 'Ammunition', F: 'Finesse', H: 'Heavy', L: 'Light', LD: 'Loading', R: 'Reach', RLD: 'Reload', S: 'Special', T: 'Thrown', V: 'Versatile', BF: 'Burst Fire' }, DT = { B: 'Bludgeoning', P: 'Piercing', S: 'Slashing', R: 'Radiant', N: 'Necrotic', F: 'Fire', O: 'Force', L: 'Lightning' };
 export const gearType = i => itemType(i) || GTYPE[String(i.type || '').split('|')[0]] || 'อุปกรณ์';

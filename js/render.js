@@ -16,6 +16,17 @@ export function xpOf(m) {
   if (m.cr && typeof m.cr === 'object' && m.cr.xp != null) return m.cr.xp;
   return CR_XP[crStr(m)] ?? 0;
 }
+/** XP ตอนสู้ใน Lair (หนังสือให้ค่าต่างจากปกติ) */
+export const lairXp = m => typeof m.cr === 'object' ? m.cr?.xpLair ?? CR_XP[m.cr?.lair] ?? 0 : 0;
+const AL = { L: 'Lawful', C: 'Chaotic', N: 'Neutral', G: 'Good', E: 'Evil', U: 'Unaligned', A: 'Any Alignment' };
+const alOne = l => {
+  const a = asArr(l); if (a.some(x => typeof x === 'object')) return a.map(x => typeof x === 'string' ? AL[x] || x : x.special ? strip(x.special) : alOne(x.alignment) + (x.chance ? ` (${x.chance}%)` : '') + (x.note ? ' ' + strip(x.note) : '')).join(' / ');
+  if (a.length === 5) return 'Any Non-' + (AL[['G', 'E', 'L', 'C'].find(x => !a.includes(x))] || '') + ' Alignment';
+  if (a.length === 4) return `Any ${AL[a.includes('NY') ? ['L', 'C'].find(x => a.includes(x)) : ['G', 'E'].find(x => a.includes(x))] || ''} Alignment`;
+  if (a.length > 1 && a.includes('A')) return `Any ${AL[a.find(x => x !== 'A')]} Alignment`;
+  return a.map(x => /^N[XY]$/.test(x) ? '' : AL[x] || x).filter(Boolean).join(' ');
+};
+export const alignText = m => !m.alignment ? '' : /alignment/i.test(m.alignmentPrefix || '') ? m.alignmentPrefix : (m.alignmentPrefix || '') + alOne(m.alignment);
 export function pbOf(m) {
   if (m.pbNote) { const n = parseInt(String(m.pbNote).replace(/[^\d-]/g, '')); if (n) return n; }
   const c = crNum(m); return c < 5 ? 2 : Math.min(9, 2 + Math.ceil((c - 4) / 4));
@@ -36,10 +47,10 @@ export function typeOf(m) {
   const t = m.type; if (!t) return '';
   if (typeof t === 'string') return t;
   const base = typeof t.type === 'string' ? t.type : (t.type?.choose || []).join('/');
-  return base + (t.tags?.length ? ` (${t.tags.map(x => typeof x === 'string' ? x : x.tag).join(', ')})` : '');
+  return (t.swarmSize ? `Swarm of ${SIZE[t.swarmSize] || ''} ` : '') + (t.swarmSize && !/s$|undead|fey/.test(base) ? base.replace(/y$/, 'ie') + 's' : base) + (t.note ? ' ' + strip(t.note) : '') + (t.tags?.length ? ` (${t.tags.map(x => typeof x === 'string' ? x : [x.prefix, x.tag].filter(Boolean).join(' ')).join(', ')})` : '');
 }
 export const baseType = m => { const t = m.type; return typeof t === 'string' ? t : typeof t?.type === 'string' ? t.type : (t?.type?.choose || [''])[0]; };
-const SIZE = { T: 'Tiny', S: 'Small', M: 'Medium', L: 'Large', H: 'Huge', G: 'Gargantuan' };
+const SIZE = { F: 'Fine', D: 'Diminutive', C: 'Colossal', T: 'Tiny', S: 'Small', M: 'Medium', L: 'Large', H: 'Huge', G: 'Gargantuan' };
 export const sizeOf = m => (m.size || []).map(s => SIZE[s] || s).join('/');
 export function speedText(m) {
   const s = m.speed || {}; const out = [];
@@ -48,6 +59,8 @@ export function speedText(m) {
     const n = typeof v === 'object' ? `${v.number} ft.${v.condition ? ' ' + strip(v.condition) : ''}` : `${v} ft.`;
     out.push(k === 'walk' ? n : `${k} ${n}`);
   }
+  for (const [k, l] of Object.entries(s.alternate || {})) for (const v of [].concat(l)) out.push(`${k === 'walk' ? '' : k + ' '}${v.number ?? v} ft.${v.condition ? ' ' + strip(v.condition) : ''}`);
+  if (s.choose) out.push(`${s.choose.from.join(' / ')} ${s.choose.amount} ft.${s.choose.note ? ' ' + strip(s.choose.note) : ''}`);
   if (s.canHover && !out.some(x => x.includes('hover'))) out.push('(hover)');
   return out.join(', ');
 }

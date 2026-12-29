@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=14';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=15';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -29,7 +29,7 @@ function resistArgs(m, prop, flag, notes) {
 
 /* ---------- แยกการโจมตีจากข้อความ ---------- */
 function damageFrom(raw, cond, flat) {
-  const parts = [];
+  const parts = []; let first = -1;
   // flat: นับดาเมจที่เป็นเลขตายตัวด้วย เฉพาะที่ขึ้นต้นผลหรือตามหลัง plus/and เช่น Bite ของ Bat (1 Piercing damage)
   const T = '\\s*(?:Mega )?((?:[A-Za-z]+(?:, or |, | or ))*)([A-Za-z]+) [Dd]amage', D = '\\{@(?:damage|dice) ([^}]+)\\}\\)?';
   const re = new RegExp(flat ? `(?:${D}|(?<=^\\s*|\\bplus |\\band )(\\d+) )${T}` : `${D}()${T}`, 'g');
@@ -43,6 +43,10 @@ function damageFrom(raw, cond, flat) {
     if (choice.length) cond?.push(`${[...choice, x[4].toLowerCase()].join('/')} (choose)`);
     const after = strip(raw.slice(re.lastIndex).split(/[.;]/)[0]);
     if (parts.length && /^\s*,?\s*(if|while|when|against|to a)\b/i.test(after) ) { cond?.push(`+${dice} ${type} ${after.trim().replace(/^,\s*/, '')}`); continue; }
+    // ดาเมจที่มาทีหลัง เช่น "takes 5 (1d10) Fire damage at the start of each of its turns" ไม่รวมกับดาเมจตอนโดน
+    const at = raw.slice(0, x.index).search(/[.:](?:\s|")[^.:]*$/), sent = strip(raw.slice(at + 1, x.index));
+    if (parts.length && at !== first && /\b(whenever|each time|at the (?:start|end) of (?:each|its|the|their)|instead|until the grapple ends|start(?:s|ing) its turn)\b/i.test(sent + ' ' + (after.match(/^\s*,?\s*(?:at the|each time|whenever|instead).*/i)?.[0] || ''))) { cond?.push(`${dice} ${type} ${(after.match(/^\s*,?\s*(?:at the|each time|whenever).*/i)?.[0] || sent.replace(/[\s(]*\d+[\s(]*$/, '')).replace(/^[\s,.:"]+/, '').slice(0, 90).trim()}`); continue; }
+    if (!parts.length) first = at;
     parts.push(/[+-]/.test(dice) ? `(${dice})[${type}]` : `${dice}[${type}]`);
   }
   if (!parts.length && flat) { // ไม่ได้บอกชนิดติดกับตัวเลข เช่น "damage of a type chosen by the cataclysm: Acid, Cold, …" หรือ "(1d6) Piercing."
@@ -54,6 +58,9 @@ function damageFrom(raw, cond, flat) {
   return parts.join('+');
 }
 
+/** ข้อความหลังโดนโจมตีที่ให้ทอย Save ต่อ ดาเมจของ Save นั้นไม่รวมกับดาเมจตอนโดน */
+const SAVE = /\{@actSave \w+\}|must (?:make|succeed on) an? \{@dc|\{@dc \d+\} (?:Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/i;
+function afterHit(raw) { const h = raw.indexOf('{@h}'); if (h < 0) return null; const i = raw.slice(h).search(SAVE); if (i < 0 || !damageFrom(raw.slice(h + 4, h + i), null, 'any') || !/\{@damage /.test(raw.slice(h + i))) return null; return [raw.slice(0, h + i), raw.slice(h + i)]; }
 export function parseAction(a) {
   const raw = rawText(a.entries);
   const name = clean(strip(a.name || '').replace(/\s*\(.*?\)\s*/g, ' ')) || 'Action';
@@ -62,9 +69,10 @@ export function parseAction(a) {
   const hit = raw.match(/\{@hit ([-+]?\d+)\}/);
   if (/^multiattack/i.test(name)) return { name, kind: 'multi', text: clean(strip(raw)) };
   if (hit) {
-    const hitPart = raw.split(/\{@h\}/)[1] ?? raw;
+    const cut = afterHit(raw), hitPart = (cut ? cut[0] : raw).split(/\{@h\}/)[1] ?? raw;
     const cond = [];
     const dmg = damageFrom(hitPart.split(/\{@m\}|\{@hom\}/)[0], cond, 'any');
+    if (cut) { const d = cut[1].match(/\{@dc (\d+)/), v = cut[1].match(/\{@actSave (\w+)/) || strip(cut[1]).match(/(\w+) saving throw/i); cond.push(`then ${d ? `DC ${d[1]} ` : ''}${v ? v[1].slice(0, 3).toUpperCase() + ' ' : ''}save`); }
     const rng = strip(raw).match(/(?:reach \d+ ft\.(?: or range [\d/]+ ft\.)?|range [\d/]+ ft\.)/i);
     return { name: tagName, kind: 'attack', hit: +hit[1], dmg, text: clean([rng ? rng[0] : '', ...cond].filter(Boolean).join('; ')) };
   }
@@ -73,9 +81,9 @@ export function parseAction(a) {
   if (dc && save) {
     const ab = save[1].slice(0, 3).toUpperCase();
     const failPart = raw.split(/\{@actSaveFail[^}]*\}/)[1] ?? raw;
-    const dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0], null, true);
+    const cond = [], dmg = damageFrom(failPart.split(/\{@actSaveSuccess\}/)[0], cond, true);
     const half = /half as much|half damage|Success:?\s*\{?@?[^.]*half/i.test(strip(raw));
-    return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}`) };
+    return { name: tagName, kind: 'save', dc: +dc[1], save: ab, dmg, half, text: clean(`DC ${dc[1]} ${ab} save${dmg ? (half ? ', half on success' : ', none on success') : ''}${cond.map(c => '; ' + c).join('')}`) };
   }
   const dmg = damageFrom(raw);
   if (dmg) return { name: tagName, kind: 'auto', dmg, text: '' };
@@ -85,19 +93,23 @@ export function parseAction(a) {
 /** ท่าที่มีหลายผลให้เลือก เช่น Eye Rays: แยกข้อที่มี Save หรือโจมตีเป็นท่าย่อย ข้อความที่เหลืออยู่กับท่าหลัก */
 function split(a) {
   const own = asArr(a.entries), li = own.findIndex(e => e?.type === 'list' && asArr(e.items).filter(i => i?.name && /\{@(actSave|hit) /.test(rawText(i))).length > 1);
-  if (li < 0) return [[a]]; const is = i => i?.name && /\{@(actSave|hit) /.test(rawText(i)), items = own[li].items, keep = items.filter(i => !is(i));
+  if (li < 0) { const cut = afterHit(rawText(a.entries)); return cut && !/^multiattack/i.test(a.name) ? [[a], [{ name: strip(a.name).replace(/\s*\(.*?\)\s*/g, ' ').trim() + ' Save', entries: [cut[1].replace(/^must/, 'Target must')] }, a, 'Save หลังโดนโจมตี', true]] : [[a]]; } const is = i => i?.name && /\{@(actSave|hit) /.test(rawText(i)), items = own[li].items, keep = items.filter(i => !is(i));
   return [[{ ...a, entries: own.flatMap((e, k) => k !== li ? [e] : keep.length ? [{ ...e, items: keep }] : []) }], ...items.filter(is).map(i => [{ name: strip(i.name).replace(/^[\d–-]+\s*[:.]\s*/, '').replace(/[.:]$/, ''), entries: asArr(i.entries ?? i.entry) }, a, strip(i.name)])];
 }
+/** บางเล่มเขียน "{@hit 15 + PB}" หรือ "{@damage 2d4;2d6;2d8}" ซึ่ง Avrae ทอยไม่ได้: คิด PB เป็นเลข และใช้ลูกเต๋าขั้นแรก */
+const plainNums = (a, pb) => { const t = JSON.stringify(a.entries ?? ''), u = t.replace(/\{@(hit|dc|damage|dice) ([^{}|]*?)\s*\+\s*PB\b([^{}]*)\}/g, (_, k, n, z) => `{@${k} ${/^[-+]?\d+$/.test(n.trim()) ? (+n + pb) + z : `${n} + ${pb}${z}`}}`).replace(/\{@(damage|dice) ([^{};|]+);[^{}|]*/g, '{@$1 $2'); return u === t ? a : { ...a, entries: JSON.parse(u), _pb: /\bPB\b/.test(t) }; };
 export function actionsOf(m) {
   const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA'], ['mythic', 'MA']];
   const out = [];
   const seen = new Set();
-  for (const [p, tagx] of groups) for (const a0 of asArr(m[p])) if (a0 && a0.name) for (const [a, parent, label] of split(a0)) {
+  for (const [p, tagx] of groups) for (const a0 of asArr(m[p])) if (a0 && a0.name) for (const [b0, parent, label, hit] of split(a0)) {
+    const a = plainNums(b0, pbOf(m));
     const x = { ...parseAction(a), group: tagx, title: strip(a.name), full: strip(rawText(a.entries)).trim(), entries: a.entries, recharge: (a.name.match(/\{@recharge ?(\d?)/) || [])[1] ?? '', day: +(strip(a.name).match(/(\d+)\/Day/i)?.[1] || 0), rest: /\(recharges? after a?\s*(short|long)/i.test(strip(a.name)), cost: +(strip(a.name).match(/\((?:costs? )?(\d) (?:legendary )?(?:actions?|uses?)\b/i)?.[1] || 1) };
+    if (a._pb && /\D/.test(String(m.pbNote || '').replace('+', ''))) x.text = clean([x.text, `คิด PB เป็น +${pbOf(m)}`].filter(Boolean).join('; '));
     if (/\{@recharge/.test(a.name)) x.recharge = (x.recharge || '6') === '6' ? '6' : x.recharge + '–6';
     x.title = x.title.replace(/\s*\((?:Recharge [^)]*|\d+\/Day)\)/i, '');
     if (['attack', 'save', 'auto'].includes(x.kind) && x.dmg) { x.av = (tagx ? tagx + ': ' : '') + x.name; while (seen.has(x.av.toLowerCase())) x.av += "'"; seen.add(x.av.toLowerCase()); } // ชื่อท่าใน Avrae
-    if (parent) { const up = out.findLast(y => !y.sub); Object.assign(x, { sub: true, title: label.replace(/[.:]$/, ''), use: up.name, recharge: up.recharge, day: up.day, rest: up.rest }); }
+    if (parent) { const up = out.findLast(y => !y.sub); Object.assign(x, { sub: true, title: label.replace(/[.:]$/, ''), use: up.name, recharge: up.recharge, day: up.day, rest: up.rest, free: !!hit }); }
     out.push(x);
   }
   return out;

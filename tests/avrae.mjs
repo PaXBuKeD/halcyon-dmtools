@@ -31,3 +31,6 @@ console.log('avrae ผ่านครบ');
   if (!spellCmd('X', t.list[0], t, []).includes('-dc 21 -b 13') || !spellCmd('X', t.list[1], t, []).includes('-dc 15 -b 7')) throw Error('spell dc ' + JSON.stringify(t));
   console.log('spell ผ่าน');
 }
+// ดาเมจของ Save หลังโดน และดาเมจต่อเทิร์น ไม่รวมกับดาเมจตอนโดน
+{ const { actionsOf: ao } = await import('../js/avrae.js'), m = { name: 'X', cr: '1', action: [{ name: 'Bite', entries: ['{@atkr m} {@hit 4}, reach 5 ft. {@h}4 ({@damage 1d4 + 2}) Piercing damage. {@actSave con} {@dc 12}. {@actSaveFail} 18 ({@damage 4d8}) Poison damage. {@actSaveSuccess} Half damage.'] }, { name: 'Suck', entries: ['{@atkr m} {@hit 5}, reach 5 ft. {@h}8 ({@damage 1d8 + 3}) Piercing damage plus 3 ({@damage 1d6}) Fire damage. While attached, the target takes 8 ({@damage 1d8 + 3}) Necrotic damage at the start of each of its turns.'] }] };
+  const l = ao(m), g = l.map(a => a.av + '=' + a.dmg).join(' ; '); if (g !== 'Bite=(1d4+2)[piercing] ; Bite Save=4d8[poison] ; Suck=(1d8+3)[piercing]+1d6[fire]' || !l[1].half || l[1].dc !== 12 || !/necrotic at the start/.test(l[2].text)) throw new Error(g + JSON.stringify(l[2])); console.log('ดาเมจทีหลัง ผ่าน'); }

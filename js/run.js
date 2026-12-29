@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=14';
-import { rich, inline } from './rich.js?v=14';
-import { actionsOf, clean } from './avrae.js?v=14';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=15';
+import { rich, inline } from './rich.js?v=15';
+import { actionsOf, clean } from './avrae.js?v=15';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -74,7 +74,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
 
   function card(c, m, a) {
     const tg = targets(), re = a.recharge, day = a.day || +a.rest, k = `a:${a.group}:${a.use || a.name}`;
-    const spent = (re && c.used[k]) || (day && (c.used[k] || 0) >= day), use = re || day ? [k, re ? 1 : day] : /^[LM]A$/.test(a.group) && c.la ? ['la', c.la, a.cost] : a.group === 'R' ? ['re', 1] : null;
+    const spent = !a.free && ((re && c.used[k]) || (day && (c.used[k] || 0) >= day)), use = a.free ? null : re || day ? [k, re ? 1 : day] : /^[LM]A$/.test(a.group) && c.la ? ['la', c.la, a.cost] : a.group === 'R' ? ['re', 1] : null;
     const btn = !a.dmg ? a.kind === 'attack' ? copy(`${attackCmd(c.name, { ...a, av: a.name }, [], st)} custom -b ${a.hit}${tg.map(([n]) => ` -t ${q(n)}`).join('')}`, 'คัดลอกทอยโจมตี', use, { cls: 'pri' }) : '' : a.kind === 'save' ? copy(saveCmd(a, tg), tg.length > 1 ? `ให้ทุกเป้าทอย ${a.save} Save` : `ทอย ${a.save} Save`) + copy(attackCmd(c.name, a, tg, st), 'ใส่ Damage', use, { cls: 'pri' })
       : copy(attackCmd(c.name, a, tg, st), 'คัดลอกคำสั่ง', use, { cls: 'pri' });
     const only = !a.dmg && a.kind === 'save' ? copy(saveCmd(a, tg), `ทอย ${a.save} Save`) : '';

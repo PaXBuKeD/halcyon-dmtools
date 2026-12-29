@@ -6,7 +6,7 @@
 <title>เครื่องมือ · Halcyon DM</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bai+Jamjuree:wght@500;600;700&family=Sarabun:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=7">
+<link rel="stylesheet" href="css/style.css?v=8">
 <link rel="stylesheet" href="css/shell.css?v=6">
 </head>
 <body>
@@ -59,8 +59,8 @@ tr.hit td{color:var(--cu);font-weight:600}
     <div class="card">
       <h2>เลือกมอน</h2>
       <div class="row">
-        <input id="q" type="search" placeholder="ค้นชื่อมอน…" style="flex:1 1 180px">
-        <label class="row">CR <input id="crmin" type="number" min="0" max="30" step="1" placeholder="0"> – <input id="crmax" type="number" min="0" max="30" step="1" placeholder="30"></label>
+        <input id="q" aria-label="ค้นชื่อมอน" type="search" placeholder="ค้นชื่อมอน…" style="flex:1 1 180px">
+        <label class="row">CR <input id="crmin" aria-label="CR ต่ำสุด" type="number" min="0" max="30" step="1" placeholder="0"> – <input id="crmax" aria-label="CR สูงสุด" type="number" min="0" max="30" step="1" placeholder="30"></label>
       </div>
       <div class="row" style="margin-top:8px">
         <select id="ftype" aria-label="ประเภทมอน" style="flex:1"><option value="">ทุกประเภท</option></select>
@@ -72,7 +72,7 @@ tr.hit td{color:var(--cu);font-weight:600}
 
     <div class="card stack">
       <h2>Encounter</h2>
-      <div class="row"><input id="encName" type="text" placeholder="ชื่อ Encounter" style="flex:1"><button id="saveEnc">บันทึก</button><select id="savedEnc" aria-label="เปิด Encounter ที่บันทึกไว้"><option value="">เปิดที่บันทึกไว้…</option></select></div>
+      <div class="row"><input id="encName" aria-label="ชื่อ Encounter" type="text" placeholder="ชื่อ Encounter" style="flex:1"><button id="saveEnc">บันทึก</button><select id="savedEnc" aria-label="เปิด Encounter ที่บันทึกไว้"><option value="">เปิดที่บันทึกไว้…</option></select></div>
       <div id="encList"><p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p></div>
       <div class="row">
         <label class="row"><input type="checkbox" id="optBegin"> ใส่ !i begin</label>

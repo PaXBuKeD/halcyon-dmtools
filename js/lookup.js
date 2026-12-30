@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=27';
-import { getJSON, SRC } from './data.js?v=27';
-import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=27';
-import { ICON } from './icons.js?v=27';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=27';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=27';
+import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=28';
+import { getJSON, SRC } from './data.js?v=28';
+import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=28';
+import { ICON } from './icons.js?v=28';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=28';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=28';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -135,7 +135,7 @@ export function lookupPages({ find, rule, camp, monsters, loading = () => false,
     const q = find.querySelector('.lk-q'), $ = s => find.querySelector(s), wide = () => innerWidth >= 900;
     const recent = () => ls.get('recent', []).filter(r => r?.key), pane = x => { $('.lk-d').innerHTML = x ? view(x) : '<p class="muted">เลือกรายการทางซ้ายเพื่ออ่านตรงนี้</p>'; $('.lk-d').scrollTop = 0; };
     const open = x => { cur = x.key; ls.set('recent', [{ key: x.key, name: x.name, kind: x.kind || 'rule' }, ...recent().filter(r => r.key !== x.key)].slice(0, 12)); if (wide()) { pane(x); find.querySelectorAll('[data-i]').forEach(b => b.setAttribute('aria-current', res[+b.dataset.i]?.key === cur)); } else showDlg(view(x)); };
-    const mons = () => monsters().map(m => ({ kind: 'monster', name: m.name, key: `mon:${m.name}|${m.source}`, hay: low(m.name), sub: `CR ${crStr(m)} · ${typeOf(m)}`, cr: crNum(m), raw: m }));
+    const mons = () => monsters().map(m => ({ kind: 'monster', name: m.name, key: `mon:${m.name}|${m.source}`, hay: low(m.name), sub: `${m.cr == null ? 'ไม่มี CR' : `CR ${crStr(m)}`} · ${typeOf(m)}`, cr: crNum(m), raw: m }));
     async function draw() {
       const t = ++turn, s = low(q.value.trim()), lv = $('#lkLv').value, ra = $('#lkRa').value; $('#lkLv').hidden = kind !== 'spell'; $('#lkRa').hidden = kind !== 'item';
       find.querySelectorAll('[data-kind]').forEach(b => { b.classList.toggle('sel', b.dataset.kind === kind); b.setAttribute('aria-pressed', b.dataset.kind === kind); });

@@ -1,5 +1,5 @@
 // แปลงข้อความในหนังสือเป็น HTML ที่อ่านง่าย: แยกย่อหน้า หัวข้อ รายการ ตาราง และทำชื่อ Condition, Spell, กฎ ให้กดดูได้ (data-ref)
-import { esc, tag, strip } from './render.js?v=27';
+import { esc, tag, strip } from './render.js?v=28';
 
 const REF = { condition: 'rule', status: 'rule', disease: 'rule', action: 'rule', variantrule: 'rule', hazard: 'rule', spell: 'spell', item: 'item' };
 const DICE = new Set(['damage', 'dice', 'd20', 'hit', 'dc', 'scaledice', 'scaledamage', 'recharge', 'chance', 'autodice']);
@@ -52,6 +52,8 @@ const ITYPE = { P: 'Potion', SC: 'Scroll', RG: 'Ring', RD: 'Rod', WD: 'Wand', ST
 const need = i => { const r = [].concat(i.requires || []); return !r.length ? '' : r.every(x => x.armor || /^(LA|MA|HA)/.test(x.type || '') || /Armor|Mail|Shirt|Breastplate|Leather|Hide|Plate/.test(x.name || '')) ? 'Armor' : r.every(x => /^S(\||$)/.test(x.type || '') || x.name === 'Shield') ? 'Shield' : r.every(x => /^AF?(\||$)/.test(x.type || '') || x.arrow || x.bolt) ? 'Ammunition' : r.some(x => x.weapon || x.net || x.crossbow || x.polearm || x.spear || x.dmgType || x.weaponCategory || /^[MR](\||$)/.test(x.type || '') || x.sword || x.axe || x.bow || x.name) ? 'Weapon' : ''; };
 export const itemType = i => i.staff ? 'Staff' : ITYPE[String(i.type || '').split('|')[0]] || need(i) || (i.staff ? 'Staff' : i.weapon || i.weaponCategory ? 'Weapon' : i.armor ? 'Armor' : i.wondrous ? 'Wondrous Item' : '');
 /** Spellcasting ของมอน: ข้อความนำ แล้วตามด้วย Spell แยกตามจำนวนครั้งเหมือนใน Stat Block */
+/** Lair Actions และ Regional Effects */
+export const lairHtml = g => !g ? '' : [['Lair Actions', g.lairActions], ['Regional Effects', g.regionalEffects]].filter(x => x[1]?.length).map(([t, l]) => `<h3>${t}</h3><div class="prose">${rich(l)}</div>`).join('');
 export function castHtml(sc) {
   const hid = new Set(sc.hidden || []), out = [], ord = n => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n] || 'th');
   const add = (k, label, v) => { const l = [].concat(v || []).filter(x => !x.hidden).map(x => typeof x === 'string' ? x : x.entry || ''); if (l.length && !hid.has(k)) out.push(`<li><b>${label}:</b> ${l.map(inline).join(', ')}</li>`); };

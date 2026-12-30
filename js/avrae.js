@@ -1,5 +1,5 @@
 // แปลงมอนเป็นคำสั่ง Avrae: !i add (ค่าพื้นฐาน) + !i effect (การโจมตี/ค่าที่ปรับเพิ่ม)
-import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=27';
+import { ABIL, ABIL_FULL, mod, strip, rawText, pbOf, acOf, hpOf, hpFormula, crStr, crNum, baseType, initMod, condImm, speedText, sensesText } from './render.js?v=28';
 
 const asArr = x => x == null ? [] : Array.isArray(x) ? x : [x];
 // ข้อความที่ใส่ใน "..." ของ Avrae: ห้ามมี " | และ backtick
@@ -121,6 +121,14 @@ const tagged = a => { const t = JSON.stringify(a.entries ?? ''); let u = t;
   if (u !== t && !u.includes('{@actSaveFail') && /\{@dc /.test(u)) u = u.replace(/\bFailure:\s*/, '{@actSaveFail} ').replace(/\bSuccess:\s*/, '{@actSaveSuccess} ');
   u = u.replace(/\((\d+d\d+(?:\s*[+-]\s*\d+)?)\)(?=\s*\w+ damage)/gi, '({@damage $1})');
   return u === t ? a : { ...a, entries: JSON.parse(u) }; };
+/** ดาเมจที่โดนทุกเทิร์น เช่น "takes 21 (6d6) Poison damage at the start of each of its turns": คืนประโยคนั้นกับดาเมจ เป็นปุ่มแยกให้กดทุกเทิร์น */
+const TURN = String.raw`at the (?:start|end) of (?:each|every) (?:of )?[^.;]{0,60}?\bturns?\b`;
+function ongoing(raw) {
+  const flatRaw = raw.replace(/(\d) ?ft\./g, '$1 ft'), D = String.raw`(?:\d+ )?\(?\{@(?:damage|dice) [^}]+\}\)?(?: points of)? (?:(?:[A-Za-z]+ ){0,2}damage|\{@variantrule Hit Points[^}]*\}|Hit Points\b|HP\b)`, gap = n => String.raw`(?:[^.;{]|\{@(?!damage|dice)[^}]*\}){0,${n}}?`, V = '(?:tak(?:es?|s|ing)|suffers?|deals?|dealing|loses?)(?: an(?:other| extra| additional)?)?', many = `${D}(?:(?:,? and |,? plus |, )(?:an extra )?${D})*`;
+  let x = new RegExp(`${V} (${many})(${gap(70)}) ?${TURN}`, 'i').exec(flatRaw); let hit = x?.[1], mid = x?.[2]; if (!x) { x = new RegExp(`${TURN}(${gap(110)})${V} (${many})(?! on a (?:failure|failed))`, 'i').exec(flatRaw); hit = x?.[2]; mid = x?.[1]; }
+  if (!x || /\b(?:repeats?|saves?|until|instead)\b/i.test(strip(mid))) return null; const dmg = damageFrom(hit.replace(/ points of/g, '')) || hit.match(/\{@(?:damage|dice) ([-+\dd\s]+)\}/)?.[1].replace(/\s+/g, '').replace(/^(.*[+-].*)$/, '($1)'); if (!dmg) return null;
+  const from = flatRaw.lastIndexOf('. ', x.index) + 1, end = flatRaw.indexOf('. ', x.index + x[0].length - 1); return { dmg, text: flatRaw.slice(from, end < 0 ? undefined : end + 1).replace(/^\s*(?:\{@\w+\}\s*)*/, '') };
+}
 export function actionsOf(m) {
   const groups = [['action', ''], ['bonus', 'BA'], ['reaction', 'R'], ['legendary', 'LA'], ['mythic', 'MA']];
   const out = [];
@@ -134,6 +142,10 @@ export function actionsOf(m) {
     if (['attack', 'save', 'auto'].includes(x.kind) && x.dmg) { x.av = (tagx ? tagx + ': ' : '') + x.name; while (seen.has(x.av.toLowerCase())) x.av += "'"; seen.add(x.av.toLowerCase()); } // ชื่อท่าใน Avrae
     if (parent) { const up = out.findLast(y => !y.sub); Object.assign(x, { sub: true, title: label.replace(/[.:]$/, ''), use: up.name, recharge: up.recharge, day: up.day, rest: up.rest, free: !!hit }); }
     out.push(x);
+    const o = !hit && x.kind !== 'multi' && ongoing(rawText(a.entries)); if (!o) continue;
+    if (x.dmg === o.dmg && !x.half && (rawText(a.entries).match(/\{@(?:damage|dice) /g) || []).length <= o.dmg.split('+').filter(p => /d\d/.test(p)).length) { x.dmg = ''; delete x.av; if (x.kind === 'auto') x.kind = 'other'; } // ท่านี้ไม่มีดาเมจตอนโดน มีแต่ทุกเทิร์น
+    const up = out.findLast(y => !y.sub), y = { name: x.name + ' Each Turn', kind: 'auto', dmg: o.dmg, text: '', group: tagx, title: 'Damage ทุกเทิร์น', full: strip(o.text), entries: [o.text], recharge: up.recharge, day: up.day, rest: up.rest, cost: 1, sub: true, use: up.name, free: true, turn: true };
+    y.av = (tagx ? tagx + ': ' : '') + y.name; while (seen.has(y.av.toLowerCase())) y.av += "'"; seen.add(y.av.toLowerCase()); out.push(y);
   }
   return out;
 }
@@ -172,12 +184,12 @@ export function buildCommands(m, opt = {}) {
     else if (n !== base) skillNote.push(`${sk} ${n >= 0 ? '+' : ''}${n}`);
   }
   args.push(...resistArgs(m, 'resist', 'resist', notes), ...resistArgs(m, 'immune', 'immune', notes), ...resistArgs(m, 'vulnerable', 'vuln', notes));
-  const cr = crNum(m); args.push(`-cr ${cr}`);
+  if (m.cr != null) args.push(`-cr ${crNum(m)}`);
   const bt = baseType(m); if (bt) args.push(`-type ${bt.replace(/\s+/g, '')}`);
 
   const ci = condImm(m);
   const acts = actionsOf(m);
-  const noteParts = [`CR ${crStr(m)}`, speedText(m), ci && `CI: ${ci}`,
+  const noteParts = [m.cr != null && `CR ${crStr(m)}`, speedText(m), ci && `CI: ${ci}`,
     ...notes, acts.find(a => a.kind === 'multi') && 'Multiattack', skillNote.length && `Skill: ${skillNote.join(', ')}`].filter(Boolean);
   // ยาวเกินให้ตัดเป็นรายการ Skill อยู่ท้ายเพราะสำคัญน้อยกว่า Resistance
   let note = noteParts.join(' · '); if (note.length > 400) note = note.slice(0, 399).replace(/\s*[,·][^,·]*$/, '') + '…';

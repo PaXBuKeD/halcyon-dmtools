@@ -1,13 +1,14 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=27';
-import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=27';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=27';
-import { npcNames, TIERS } from './screen.js?v=27';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=27';
-import { regionPool, generate, swap } from './random.js?v=27';
-import { runPage, rosterOf, rowNames } from './run.js?v=27';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=28';
+import { summoned, needsCaster, caster } from './summon.js?v=28';
+import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=28';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=28';
+import { npcNames, TIERS } from './screen.js?v=28';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=28';
+import { regionPool, generate, swap } from './random.js?v=28';
+import { runPage, rosterOf, rowNames } from './run.js?v=28';
 import { ready, call } from './shell.js?v=10';
-import { lookupPages, items as loadItems } from './lookup.js?v=27';
-import { rich, inline, castHtml } from './rich.js?v=27';
+import { lookupPages, items as loadItems } from './lookup.js?v=28';
+import { lairHtml, rich, inline, castHtml } from './rich.js?v=28';
 
 {
 const $ = s => document.querySelector(s);
@@ -27,6 +28,8 @@ const state = {
   pcs: ls.get('pcs', []).filter(p => p?.name), // [{ name, level }] ชื่อตรงกับใน Avrae
   saved: ls.get('saved', {})
 };
+/** มอนในแถวของ Encounter: มอนอัญเชิญคิดเลขจากค่าของผู้ร่ายในแถวนั้น */
+const topLv = () => Math.max(1, ...state.party.map(p => p.level)), whoOf = (m, e) => caster(m, e?.sum, topLv()), monOf = e => { const m = byKey.get(e.key); return m && needsCaster(m) ? summoned(m, whoOf(m, e)) : m; };
 const save = () => { ls.set('party', state.party); ls.set('enc', state.enc); ls.set('pcs', state.pcs); ls.set('saved', state.saved); };
 
 /** วาดกล่องใหม่แล้วให้โฟกัสกลับไปที่ปุ่มหรือช่องเดิม คนใช้คีย์บอร์ดจะได้ทำต่อได้ */
@@ -124,7 +127,7 @@ function calc() {
   const bud = [0, 0, 0]; let chars = 0, maxLv = 0;
   for (const p of state.party) { const b = BUDGET[p.level]; for (let i = 0; i < 3; i++) bud[i] += b[i] * p.count; chars += p.count; maxLv = Math.max(maxLv, p.level); }
   let total = 0, creatures = 0; const warn = [];
-  for (const e of state.enc) { const m = byKey.get(e.key); if (!m) { if (!loading) warn.push(`XP และคำสั่ง Avrae ไม่รวม ${e.key.split('|')[0]} เพราะเล่มของมอนตัวนี้ปิดอยู่หรือโหลดไม่ได้ เปิดได้ที่หน้าแหล่งข้อมูลมอน`); continue; } total += xpOf(m) * e.count; creatures += e.count; if (!xpOf(m)) warn.push(`${m.name} มี CR ${crStr(m)} ไม่มีค่า XP ในตาราง จึงนับเป็น 0 XP`); if (hpOdd(m)) warn.push(`${m.name} HP คือ "${hpOdd(m)}" ในคำสั่งใส่ไว้ ${hpOf(m)} แก้เลขหลัง -hp ก่อนวาง`); if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
+  for (const e of state.enc) { const m = monOf(e); if (!m) { if (!loading) warn.push(`XP และคำสั่ง Avrae ไม่รวม ${e.key.split('|')[0]} เพราะเล่มของมอนตัวนี้ปิดอยู่หรือโหลดไม่ได้ เปิดได้ที่หน้าแหล่งข้อมูลมอน`); continue; } total += xpOf(m) * e.count; creatures += e.count; for (const o of m._odd || []) warn.push(`${m.name}: ${o}`); if (m.cr != null && !xpOf(m)) warn.push(`${m.name} มี CR ${crStr(m)} ไม่มีค่า XP ในตาราง จึงนับเป็น 0 XP`); if (hpOdd(m)) warn.push(`${m.name} HP คือ "${hpOdd(m)}" ในคำสั่งใส่ไว้ ${hpOf(m)} แก้เลขหลัง -hp ก่อนวาง`); if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
   if (chars && creatures > chars * 2) warn.push('มอนมากกว่า 2 ตัวต่อ Character ควรใช้มอนที่ล้มง่าย โดยเฉพาะปาร์ตี้ Level 1–2');
   $('#partySum').textContent = `${chars} Character`;
   $('#xpTotal').textContent = fmt(total) + ' XP';
@@ -144,19 +147,21 @@ let qTimer;
 ['#q', '#crmin', '#crmax', '#ftype', '#fsrc'].forEach(s => $(s).addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(renderList, 120); }));
 function filtered() {
   const q = $('#q').value.trim().toLowerCase(), lo = $('#crmin').value, hi = $('#crmax').value, t = $('#ftype').value, s = $('#fsrc').value;
-  return B.list.filter(m => (!q || nameHit(m.name, q)) && (lo === '' || crNum(m) >= +lo) && (hi === '' || crNum(m) <= +hi)
+  return B.list.filter(m => (!q || nameHit(m.name, q)) && (m.cr != null || lo === '' && hi === '') && (lo === '' || crNum(m) >= +lo) && (hi === '' || crNum(m) <= +hi)
     && (!t || baseType(m) === t) && (!s || (s === '@official' ? m._kind === 'official' : s === '@brew' ? m._kind === 'brew' : m._from === s)));
 }
+/** ที่มาของมอนที่ไม่มี CR: ชื่อ Spell หรือ Class */
+const fromOf = m => String(m.summonedBySpell || m.summonedByClass || '').split('|')[0].replace(/^\w/, c => c.toUpperCase());
 function renderList() {
   const all = filtered(); const list = all.slice(0, 300);
   $('#mcount').textContent = `${fmt(all.length)} ตัว${all.length > 300 ? ' (แสดง 300 ตัวแรก ค้นให้แคบลง)' : ''}`;
   $('#mlist').innerHTML = list.map(m => `<div class="mrow"><div><div class="n" role="button" tabindex="0" data-sb="${esc(keyOf(m))}">${esc(m.name)}</div>
     <div class="s">${esc(sizeOf(m))} ${esc(typeOf(m))} · ${esc(srcName[m._from] || m.source)}${m._kind === 'brew' ? ' <span class="tag hb">HB</span>' : ''}</div></div>
-    <div class="s" style="text-align:right">CR ${esc(crStr(m))}<br>${fmt(xpOf(m))} XP</div><button data-add="${esc(keyOf(m))}" aria-label="เพิ่ม">+</button></div>`).join('');
+    <div class="s" style="text-align:right">${m.cr == null ? `ไม่มี CR${fromOf(m) ? `<br>${esc(fromOf(m))}` : ''}` : `CR ${esc(crStr(m))}<br>${fmt(xpOf(m))} XP`}</div><button data-add="${esc(keyOf(m))}" aria-label="เพิ่ม">+</button></div>`).join('');
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-add]'); if (a) return addEnc(a.dataset.add);
-  const s = e.target.closest('[data-sb]'); if (s) return openSB(s.dataset.sb);
+  const s = e.target.closest('[data-sb]'); if (s) return openSB(s.dataset.sb, s.dataset.row);
 });
 
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const s = e.target.closest('[role=button][data-sb]'); if (s) { e.preventDefault(); openSB(s.dataset.sb); } });
@@ -181,14 +186,17 @@ function sbHtml(m, cmds) {
     ${m.immune ? `<p><b>Immunities</b> ${esc(listJoin(m.immune, 'immune'))}${condImm(m) ? '; ' + esc(condImm(m)) : ''}</p>` : condImm(m) ? `<p><b>Condition Immunities</b> ${esc(condImm(m))}</p>` : ''}
     ${gear ? `<p><b>Gear</b> ${gear}</p>` : ''}
     <p><b>Senses</b> ${esc(sensesText(m))}</p><p><b>Languages</b> ${esc(langText(m) || '—')}</p>
-    <p><b>CR</b> ${esc(crStr(m))} (XP ${fmt(xpOf(m))}${lairXp(m) ? `, ใน Lair ${fmt(lairXp(m))}` : ''}; PB ${m.pbNote && !/^\+?\d+$/.test(m.pbNote) ? esc(m.pbNote) : '+' + pb})</p>
+    ${m.cr == null ? `<p>${fromOf(m) ? `<b>ที่มา</b> ${esc(fromOf(m))} · ` : ''}ไม่มี CR และ XP</p>` : ''}${m.cr == null ? '' : `<p><b>CR</b> ${esc(crStr(m))} (XP ${fmt(xpOf(m))}${lairXp(m) ? `, ใน Lair ${fmt(lairXp(m))}` : ''}; PB ${m.pbNote && !/^\+?\d+$/.test(m.pbNote) ? esc(m.pbNote) : '+' + pb})</p>`}
     ${sec('Traits', 'trait', 'trait')}${sec('Actions', 'action', 'action')}${sec('Bonus Actions', 'bonus', 'bonus')}${sec('Reactions', 'reaction', 'reaction', m.reactionHeader)}
     ${la ? sec('Legendary Actions', 'legendary', 'legendary', m.legendaryHeader || [`ใช้ได้ ${la} ครั้งต่อรอบ${lair ? ` (${lair} ครั้ง ${m.legendaryActionsLairCondition ? strip(m.legendaryActionsLairCondition) : 'ใน Lair'})` : ''} ทีละ 1 ท่าหลังจบเทิร์นของคนอื่น และได้คืนครบตอนเริ่มเทิร์นตัวเอง`]) : ''}
     ${sec('Mythic Actions', 'mythic', 'mythic', m.mythicHeader)}
+    ${lairHtml(B.lairOf(m))}
     ${m.variant?.length ? `<h3>Variant</h3><div class="prose">${m.variant.map(ent).join('')}</div>` : ''}
     ${cmds ? '<h3>คำสั่ง Avrae</h3>' + buildCommands(m).lines.map((l, i) => `<div class="cmd"><button data-copy="sbc${i}">คัดลอก</button><pre id="sbc${i}">${esc(l)}</pre></div>`).join('') : ''}`;
 }
-function openSB(k) { const m = byKey.get(k); if (!m) return; sbKey = k; $('#sb').innerHTML = sbHtml(m, true); $('#dlg').showModal(); }
+const sumNote = (m, w) => `<p class="note">HP, AC, โจมตี และ DC คิดจากผู้ร่าย Level ${w.lv}, Modifier ${sgn(w.mod)}${w.sl ? `, Spell Level ${w.sl}` : ''} แก้ได้ที่แถวของมอนใน Encounter<br><span class="muted">สูตรในหนังสือ: AC ${esc(acText(m))} · HP ${esc(hpOdd(m) || hpOf(m))}</span></p>`;
+const sbOf = (m, e) => { if (!needsCaster(m)) return [m, '']; const w = whoOf(m, e); return [summoned(m, w), sumNote(m, w)]; };
+function openSB(k, row) { const m0 = byKey.get(k); if (!m0) return; sbKey = k; const [m, n] = sbOf(m0, state.enc[row]); $('#sb').innerHTML = sbHtml(m, true).replace('</h2>', '</h2>' + n); $('#dlg').showModal(); }
 $('#dlgClose').onclick = () => $('#dlg').close();
 $('#dlgAdd').onclick = () => { if (sbKey) addEnc(sbKey); $('#dlg').close(); };
 
@@ -198,19 +206,19 @@ function addEnc(k) {
   if (e) { e.count = Math.min(25, e.count + 1); if (e.roll) rerollHp(e); } else state.enc.push({ key: k, count: 1, name: '', hidden: true, roll: false, hp: [] });
   save(); renderEnc();
 }
-function rerollHp(e) { const m = byKey.get(e.key); e.hp = Array.from({ length: e.count }, () => rollDice(hpFormula(m)) ?? hpOf(m)); }
+function rerollHp(e) { const m = monOf(e); e.hp = Array.from({ length: e.count }, () => rollDice(hpFormula(m)) ?? hpOf(m)); }
 function renderEnc() {
   const names = rowNames(state.enc, byKey);
   const rows = state.enc.map((e, i) => {
-    const m = byKey.get(e.key);
+    const m = monOf(e), w = m?._odd ? whoOf(byKey.get(e.key), e) : null, box = (f, t, v, a) => `<label class="row">${t} <input type="number" ${a} value="${v}" data-e="${i}" data-f="${f}"></label>`;
     if (!m) return `<div class="erow"><span></span><div class="muted">${esc(e.key.split('|')[0])} ${loading ? 'กำลังโหลด…' : '(ไม่อยู่ในแหล่งที่โหลด)'}</div><span></span><button data-erm="${i}">✕</button></div>`;
     return `<div class="erow"><input type="number" min="1" max="25" value="${e.count}" data-e="${i}" data-f="count" aria-label="จำนวน">
       <div><input type="text" value="${esc(e.name)}" placeholder="${esc(e.name ? m.name : names[i])}" data-e="${i}" data-f="name" aria-label="ชื่อใน Avrae">
-      <div class="row muted" style="margin-top:4px"><span>CR ${esc(crStr(m))} · ${fmt(xpOf(m) * e.count)} XP</span>
+      <div class="row muted" style="margin-top:4px"><span>${m.cr == null ? `HP ${hpOf(m)} · AC ${acOf(m)}` : `CR ${esc(crStr(m))} · ${fmt(xpOf(m) * e.count)} XP`}</span>
       <label class="row"><input type="checkbox" data-e="${i}" data-f="hidden" ${e.hidden ? 'checked' : ''}> ซ่อน HP/AC</label>
       <label class="row"><input type="checkbox" data-e="${i}" data-f="roll" ${e.roll ? 'checked' : ''}> ทอย HP</label>
-      ${e.roll ? `<button data-rr="${i}" title="ทอยใหม่">🎲 ${esc(e.hp.join(', '))}</button>` : ''}</div></div>
-      <button data-sb="${esc(e.key)}" aria-label="ดู Stat">👁</button><button data-erm="${i}" aria-label="ลบ">✕</button></div>`;
+      ${e.roll ? `<button data-rr="${i}" title="ทอยใหม่">🎲 ${esc(e.hp.join(', '))}</button>` : ''}</div>${w ? `<div class="row muted" style="margin-top:4px">${box('lv', 'ผู้ร่าย Level', w.lv, 'min="1" max="20"')}${box('mod', 'Modifier', w.mod, 'min="-5" max="10"')}${w.sl ? box('sl', 'Spell Level', w.sl, 'min="1" max="9"') : ''}</div>` : ''}</div>
+      <button data-sb="${esc(e.key)}" data-row="${i}" aria-label="ดู Stat">👁</button><button data-erm="${i}" aria-label="ลบ">✕</button></div>`;
   });
   refocus($('#encList'), () => { $('#encList').innerHTML = rows.length ? rows.join('') : '<p class="muted">ยังไม่มีมอน กด + ที่รายชื่อมอนเพื่อเพิ่ม</p>'; });
   renderAvrae(); calc(); renderSaved();
@@ -218,6 +226,7 @@ function renderEnc() {
 $('#encList').addEventListener('change', e => {
   const t = e.target; if (t.dataset.e == null) return; const row = state.enc[t.dataset.e];
   if (t.dataset.f === 'count') { row.count = Math.max(1, Math.min(25, Math.floor(+t.value) || 1)); if (row.roll) rerollHp(row); }
+  else if (['lv', 'mod', 'sl'].includes(t.dataset.f)) { const m = byKey.get(row.key), w = whoOf(m, { sum: { ...whoOf(m, row), ...(t.dataset.f === 'lv' && !row.sum ? { mod: null } : {}), [t.dataset.f]: t.value } }); row.sum = { lv: w.lv, mod: w.mod, sl: w.sl }; if (row.roll) rerollHp(row); }
   else if (t.type === 'checkbox') { row[t.dataset.f] = t.checked; if (t.dataset.f === 'roll' && t.checked) rerollHp(row); }
   else row[t.dataset.f] = t.value.trim();
   save(); setTimeout(renderEnc);
@@ -227,14 +236,21 @@ $('#encList').addEventListener('click', e => {
   const rr = e.target.closest('[data-rr]'); if (rr) { rerollHp(state.enc[+rr.dataset.rr]); save(); renderEnc(); }
 });
 ['#optBegin', '#optMulti'].forEach(s => { $(s).checked = ls.get(s, true); $(s).onchange = () => { ls.set(s, $(s).checked); renderAvrae(); }; });
-$('#clearEnc').onclick = () => { state.enc = []; save(); renderEnc(); };
+/** Encounter ก่อนถูกล้างหรือแทนที่ เก็บ 1 ชุด กดสลับไปมาได้ จึงไม่มีอะไรหาย */
+let undo = ls.get('undo', null); const snap = why => ({ why, enc: structuredClone(state.enc), party: structuredClone(state.party), name: $('#encName').value });
+function keepUndo(why) { if (state.enc.length) { undo = snap(why); ls.set('undo', undo); } }
+function renderUndo() { const u = Array.isArray(undo?.enc) && undo.enc.length ? undo : null, n = u?.enc.reduce((s, e) => s + (+e.count || 0), 0); $('#encUndo').hidden = !u; $('#encUndo').innerHTML = u ? `<div class="row"><span>${esc(u.why)}</span><button id="undoGo">เอา${u.name ? ` "${esc(u.name)}"` : 'ชุดเดิม'} (มอน ${n} ตัว) กลับมา</button><button id="undoNo" aria-label="ซ่อน">✕</button></div>` : ''; }
+$('#encUndo').onclick = e => { const b = e.target.closest('button'); if (!b) return; const u = undo; undo = null;
+  if (b.id === 'undoGo') { if (state.enc.length) undo = snap('เอาชุดเดิมกลับมาแล้ว'); state.enc = u.enc.filter(x => x?.key && x.count > 0); if (!state.pcs.length) state.party = okParty(u.party || []); $('#encName').value = u.name || ''; save(); renderParty(); renderEnc(); }
+  ls.set('undo', undo); renderUndo(); };
+$('#clearEnc').onclick = () => { keepUndo('ล้าง Encounter แล้ว'); state.enc = []; $('#encName').value = ''; save(); renderEnc(); renderUndo(); };
 
 function renderAvrae() {
   const blocks = [];
   if ($('#optBegin').checked) blocks.push({ title: 'เริ่ม Combat', lines: ['!i begin'] });
   const names = rowNames(state.enc, byKey);
   for (const [i, e] of state.enc.entries()) {
-    const m = byKey.get(e.key); if (!m) continue;
+    const m = monOf(e); if (!m) continue;
     const r = buildCommands(m, { count: e.count, name: names[i], hidden: e.hidden, rolledHp: e.roll ? e.hp : null });
     blocks.push({ title: `${e.count}× ${names[i]}`, lines: r.lines });
   }
@@ -264,7 +280,7 @@ $('#savedEnc').onchange = e => {
   const v = e.target.value;
   if (v === '@del') { if (lastLoaded) { delete state.saved[lastLoaded]; lastLoaded = ''; save(); } renderSaved(); return; }
   const s = state.saved[v]; if (!s) return;
-  lastLoaded = v; state.party = structuredClone(s.party); state.enc = structuredClone(s.enc); $('#encName').value = v; save(); renderParty(); renderEnc();
+  keepUndo('เปิด Encounter ที่บันทึกไว้แทนชุดเดิมแล้ว'); lastLoaded = v; state.party = structuredClone(s.party); state.enc = structuredClone(s.enc); $('#encName').value = v; save(); renderParty(); renderEnc(); renderUndo();
 };
 
 
@@ -328,9 +344,9 @@ $('#rOut').addEventListener('click', e => {
   if (rs) { const k = rs.dataset.rs; L.scene[k] = rollScene(L.reg)[k]; renderRandOut(); return; }
   if (e.target.id === 'rAgain') { $('#rGo').click(); return; }
   if (e.target.id === 'rUse') {
-    state.enc = L.res.groups.map(g => ({ key: keyOf(g.m), count: g.count, name: '', hidden: true, roll: false, hp: [] }));
+    keepUndo('ใช้ Encounter ที่สุ่มได้แทนชุดเดิมแล้ว'); state.enc = L.res.groups.map(g => ({ key: keyOf(g.m), count: g.count, name: '', hidden: true, roll: false, hp: [] }));
     $('#encName').value = `${L.reg.name.split(' (')[0]} · ${L.scene.time}`;
-    save(); renderEnc(); show('enc');
+    save(); renderEnc(); renderUndo(); show('enc');
   }
 });
 function renderRegionCfg() {
@@ -366,15 +382,15 @@ $('#pcs').onclick = e => { const b = e.target.closest('[data-delpc]'); if (b) de
 ready.then(async me => { if (!me) return; try { roster = (await call('/chars')).list.filter(c => c.name && !/retire/i.test(c.status || '')); $('#pcList').innerHTML = roster.map(c => `<option value="${esc(c.name)}">${esc([c.cls, c.player].filter(Boolean).join(' · '))}</option>`).join(''); $('#pcHint').textContent = 'เลือกจากทะเบียนแล้วได้ Level ไปคิดงบ XP เลย'; } catch { /* พิมพ์ชื่อเองได้ */ } });
 
 /* ---------- คุมมอน ---------- */
-const run = runPage({ box: $('#runBox'), ls, monster: k => byKey.get(k), srcOf: m => srcName[m._from] || m.source, pcs: () => state.pcs, addPc, delPc });
-const toRun = add => { run.fill(rosterOf(state.enc, byKey, add ? run.names() : []), add); $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
+const run = runPage({ box: $('#runBox'), ls, monster: (k, sum) => { const m = byKey.get(k); return m && needsCaster(m) ? summoned(m, caster(m, sum, topLv())) : m; }, lair: m => B.lairOf(m), srcOf: m => srcName[m._from] || m.source, pcs: () => state.pcs, addPc, delPc });
+const toRun = add => { run.fill(rosterOf(state.enc.map(e => { const m = byKey.get(e.key); return m && needsCaster(m) ? { ...e, sum: whoOf(m, e) } : e; }), byKey, add ? run.names() : []), add); $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 $('#toRun').onclick = () => { if (!state.enc.some(e => byKey.has(e.key))) return; if (run.count) { $('#runAsk').hidden = false; $('#runDup').textContent = ''; $('#runN').textContent = run.count; } else toRun(false); };
 $('#runNew').onclick = () => toRun(false); $('#runAdd').onclick = () => { // มอนตัวเดียวชื่อซ้ำ Avrae จะไม่ยอมเพิ่ม
   const have = new Set(run.names().map(n => n.toLowerCase())), all = rowNames(state.enc, byKey), dup = all.filter((_, i) => state.enc[i].count === 1).filter(n => have.has(n.toLowerCase()));
   if (dup.length) { $('#runDup').textContent = `มี ${dup.join(', ')} อยู่แล้ว ตั้งชื่ออื่นในช่องชื่อมอนก่อน แล้วคัดลอกคำสั่งใหม่`; return; } toRun(true); }; $('#runGo').onclick = () => { $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 
 /* ---------- เปิดหา (js/lookup.js) ---------- */
-const look = lookupPages({ find: $('#findBox'), rule: $('#rulesBox'), camp: $('#campBox'), monsters: () => B.list, loading: () => loading, monsterHtml: m => sbHtml(m), defs: () => B.defs, ls, go: v => { show(v); scrollTo(0, 0); } });
+const look = lookupPages({ find: $('#findBox'), rule: $('#rulesBox'), camp: $('#campBox'), monsters: () => B.list, loading: () => loading, monsterHtml: m => { const [x, n] = sbOf(m); return sbHtml(x).replace('</h2>', '</h2>' + n); }, defs: () => B.defs, ls, go: v => { show(v); scrollTo(0, 0); } });
 
 /* ---------- สุ่มรางวัล ---------- */
 const RAR = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];
@@ -401,7 +417,7 @@ $('#dRoll').onclick = () => { const r = rollDice($('#dExpr').value, -Infinity); 
 $('#dExpr').addEventListener('keydown', e => { if (e.key === 'Enter') $('#dRoll').click(); });
 
 /* ---------- เริ่ม ---------- */
-renderParty(); renderPcs(); renderEnc(); run.draw();
+renderParty(); renderPcs(); renderEnc(); renderUndo(); run.draw();
 // แท็บอื่นแก้: รายการที่บันทึกไว้ ชื่อ Player และหน้าคุมมอนใช้ร่วมกันทุกแท็บ ส่วน Encounter ที่กำลังจัดเป็นของแต่ละแท็บ
 addEventListener('storage', e => {
   if (e.key === 'hdm.saved') { state.saved = ls.get('saved', {}); renderSaved(); }

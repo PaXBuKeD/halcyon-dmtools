@@ -186,18 +186,37 @@ export async function resolveCopies(monsters, lookup, fetchSource, templates) {
   return res;
 }
 
+/** มอนอัญเชิญที่มีหลายแบบ เช่น Bestial Spirit (Air / Land / Water): แยกเป็นตัวละรายการ HP และท่าจะตรงแบบนั้น */
+function versions(m) {
+  const vs = m._versions; if (!vs?.length) return [m];
+  const all = vs.flatMap(v => !v._abstract ? [v] : (v._implementations || []).map(i => { const { _variables: x = {}, ...own } = i; return { ...JSON.parse(JSON.stringify(v._abstract).replace(/\{\{(\w+)\}\}/g, (_, k) => x[k] ?? '')), ...own }; }));
+  const out = all.map(({ _mod = {}, ...v }) => {
+    const o = structuredClone(m); delete o._versions; for (const [p, md] of Object.entries(_mod)) applyMod(o, p, structuredClone(md));
+    for (const [k, x] of Object.entries(v)) if (x === null) delete o[k]; else o[k] = structuredClone(x);
+    o.source = m.source; if (!low(o.name).startsWith(low(m.name.replace(/ \(.*/, '')))) o.name = `${m.name}: ${o.name}`; return o; });
+  return all.length > 1 ? out : [m, ...out];
+}
+
 /* ---------- ตัวโหลดหลัก ---------- */
 export class Bestiary {
-  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.done = new Map(); this.failed = []; this.allIndex = {}; this.defs = new Map(); }
+  constructor() { this.raw = new Map(); this.list = []; this.loaded = new Set(); this.done = new Map(); this.failed = []; this.allIndex = {}; this.defs = new Map(); this.lairs = new Map(); }
   async loadFile(src, onProgress) {
     if (src.kind === 'base' && this.loaded.has(src.url)) return [];
     const d = await getJSON(src.url, onProgress);
     this.loaded.add(src.url);
     // คำที่เล่มนั้นนิยามเอง เช่น Condition หรือ Spell ของ Homebrew ใช้ตอนกดชื่อใน Stat Block
     if (src.kind === 'brew') for (const [k, l] of Object.entries({ rule: ['condition', 'status', 'disease', 'variantrule', 'hazard', 'action'], spell: ['spell'], item: ['item', 'baseitem'] })) for (const p of l) for (const x of d[p] || []) { const n = `${k}:${String(x.name).toLowerCase()}`; if (!x._copy && !this.defs.has(n)) this.defs.set(n, { raw: x, book: src.name }); }
+    for (const g of d.legendaryGroup || []) this.lairs.set(key(g.name, g.source), g);
     const ms = (d.monster || []).map(m => ({ ...m, _from: src.id, _kind: src.kind }));
     for (const m of ms) this.raw.set(key(m.name, m.source), m);
     return ms;
+  }
+  /** Lair Actions และ Regional Effects ของมอนตัวนี้ (ถ้ามี) */
+  lairOf(m, depth = 0) {
+    const r = m.legendaryGroup, g = r && this.lairs.get(key(r.name, r.source)); if (!g?._copy || depth > 3) return g || null;
+    const out = { ...this.lairOf({ legendaryGroup: g._copy }, depth + 1), ...g };
+    for (const [k, l] of Object.entries(g._copy._mod || {})) for (const x of asArr(l)) { const it = asArr(x.items || []), old = out[k] || []; if (x.mode === 'appendArr') out[k] = [...old, ...it]; else if (x.mode === 'prependArr') out[k] = [...it, ...old]; }
+    return out;
   }
   async fetchSourceById(id) {
     const f = Object.entries(this.allIndex).find(([s]) => s.toLowerCase() === String(id).toLowerCase());
@@ -209,13 +228,14 @@ export class Bestiary {
   }
   async add(sources, onStep) {
     const fresh = []; this.failed = [];
+    if (!this.lairOk) await getJSON(SRC + 'bestiary/legendarygroups.json').then(d => { this.lairOk = true; for (const g of d.legendaryGroup || []) this.lairs.set(key(g.name, g.source), g); }).catch(() => {}); // ไม่มีก็ยังใช้มอนได้ แค่ไม่มี Lair
     for (const [i, s] of sources.entries()) {
       if (this.done.has(s.id)) continue; // เคยโหลดแล้ว ปิดแล้วเปิดใหม่ใช้ชุดเดิม
       onStep?.(i, sources.length, s);
       try { fresh.push(...await this.loadFile(s)); this.done.set(s.id, []); } catch (e) { this.failed.push(s.name); console.warn('โหลดไม่ได้', s.url, e); }
     }
     const resolved = await resolveCopies(fresh, this.raw, id => this.fetchSourceById(id), () => this.tpl ||= getJSON(SRC + 'bestiary/template.json').then(d => d.monsterTemplate).catch(() => { this.tpl = null; return []; }));
-    for (const m of resolved) if (m._kind !== 'base' && !m._broken && m.cr != null) this.done.get(m._from)?.push(m);
+    for (const m of resolved) if (m._kind !== 'base' && !m._broken) this.done.get(m._from)?.push(...m.cr == null ? versions(m) : [m]);
     this.list = [...this.done.values()].flat();
     this.list.sort((a, b) => a.name.localeCompare(b.name));
     return resolved.length;

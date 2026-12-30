@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=26';
-import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=26';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=26';
-import { npcNames, TIERS } from './screen.js?v=26';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=26';
-import { regionPool, generate, swap } from './random.js?v=26';
-import { runPage, rosterOf, rowNames } from './run.js?v=26';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=27';
+import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=27';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=27';
+import { npcNames, TIERS } from './screen.js?v=27';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=27';
+import { regionPool, generate, swap } from './random.js?v=27';
+import { runPage, rosterOf, rowNames } from './run.js?v=27';
 import { ready, call } from './shell.js?v=10';
-import { lookupPages, items as loadItems } from './lookup.js?v=26';
-import { rich, inline, castHtml } from './rich.js?v=26';
+import { lookupPages, items as loadItems } from './lookup.js?v=27';
+import { rich, inline, castHtml } from './rich.js?v=27';
 
 {
 const $ = s => document.querySelector(s);
@@ -373,7 +373,7 @@ $('#runNew').onclick = () => toRun(false); $('#runAdd').onclick = () => { // ม
   if (dup.length) { $('#runDup').textContent = `มี ${dup.join(', ')} อยู่แล้ว ตั้งชื่ออื่นในช่องชื่อมอนก่อน แล้วคัดลอกคำสั่งใหม่`; return; } toRun(true); }; $('#runGo').onclick = () => { $('#runAsk').hidden = true; show('run'); scrollTo(0, 0); };
 
 /* ---------- เปิดหา (js/lookup.js) ---------- */
-const look = lookupPages({ find: $('#findBox'), rule: $('#rulesBox'), camp: $('#campBox'), monsters: () => B.list, monsterHtml: m => sbHtml(m), defs: () => B.defs, ls, go: v => { show(v); scrollTo(0, 0); } });
+const look = lookupPages({ find: $('#findBox'), rule: $('#rulesBox'), camp: $('#campBox'), monsters: () => B.list, loading: () => loading, monsterHtml: m => sbHtml(m), defs: () => B.defs, ls, go: v => { show(v); scrollTo(0, 0); } });
 
 /* ---------- สุ่มรางวัล ---------- */
 const RAR = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];

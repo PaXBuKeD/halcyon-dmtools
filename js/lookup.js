@@ -1,10 +1,10 @@
 // กลุ่ม "เปิดหา": ค้นหารวม (Spell, Magic Item, มอน, กฎ), กฎด่วน 2024, กฎแคมเปญ และหน้าต่างย่อยเมื่อกดชื่อในข้อความ
-import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=26';
-import { getJSON, SRC } from './data.js?v=26';
-import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=26';
-import { ICON } from './icons.js?v=26';
-import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=26';
-import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=26';
+import { esc, crStr, crNum, typeOf, flat, squash, single } from './render.js?v=27';
+import { getJSON, SRC } from './data.js?v=27';
+import { rich, gearHtml, gearType, spellHtml, itemHtml, levelText, schoolText, itemType, rarityText } from './rich.js?v=27';
+import { ICON } from './icons.js?v=27';
+import { RULES, RULE_CATS, TILE, COMMANDS } from './rules.js?v=27';
+import { CAMP, CAMP_CATS, TABLES } from './screen.js?v=27';
 
 const low = s => String(s || '').toLowerCase(), plain = h => String(h || '').replace(/<[^>]*>/g, ' ');
 const short = s => s.replace(/ \[[^\]]*\]$/, '');
@@ -103,7 +103,7 @@ const GEAR = /sword|axe|bow|dagger|mace|maul|hammer|spear|staff$|club|flail|glai
 const ALIAS = { grapple: 'grappled', 'prone condition': 'prone', 'total cover': 'cover' }; // ชื่อที่บางเล่มเขียนไม่ตรงกับกฎ
 /** "+1 Longsword" ใช้คำอธิบายของ +1 Weapon */
 const plus = (l, n) => { const [, b, t] = n.match(/^(\+\d) (.+)$/) || []; return b && l.find(y => low(y.name).startsWith(`${b} ${/shield/.test(t) ? 'shield' : /armor|mail|plate|leather/.test(t) ? 'armor' : 'weapon'}`)); };
-export function lookupPages({ find, rule, camp, monsters, monsterHtml, defs, ls, go }) {
+export function lookupPages({ find, rule, camp, monsters, loading = () => false, monsterHtml, defs, ls, go }) {
   /* ---------- หน้าต่างย่อย ---------- */
   const dlg = document.createElement('dialog'); dlg.id = 'ref'; document.body.append(dlg); dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
   const body = x => x.kind === 'spell' ? campNote(x.name) + spellHtml(x.raw) : x.kind === 'item' ? campNote(x.name) + itemHtml(x.raw) : x.kind === 'gear' ? gearHtml(x.raw) : x.kind === 'monster' ? monsterHtml(x.raw) : ruleBody(x);
@@ -145,7 +145,7 @@ export function lookupPages({ find, rule, camp, monsters, monsterHtml, defs, ls,
       let bad = false; const lists = await Promise.all(ks.map(k => get[k]().catch(() => { bad = true; return []; }))); if (t !== turn) return; bad ||= lists.some(x => x.part);
       let l = lists.flat(); if (kind === 'spell' && lv !== '') l = l.filter(x => x.level === +lv); if (kind === 'item' && ra) l = l.filter(x => x.rarity === ra);
       res = s ? rank(l, s) : [...l].sort((a, b) => a.name.localeCompare(b.name)); const pn = s.match(/^(?:(\+[1-3])\s*(.+)|(.+?)\s*(\+[1-3]))$/), px = pn && GEAR.test(pn[2] || pn[3]) && plus(l.filter(x => x.kind === 'item'), `${pn[1] || pn[4]} ${pn[2] || pn[3]}`); if (px) res = [px, ...res.filter(x => x !== px)]; const N = res.length, top = 200;
-      $('.lk-n').textContent = `${N.toLocaleString('en-US')} รายการ${N > top ? ` แสดง ${top} รายการแรก` : ''}${bad ? ' · โหลดบางส่วนไม่สำเร็จ' : ''}`;
+      $('.lk-n').textContent = `${N.toLocaleString('en-US')} รายการ${N > top ? ` แสดง ${top} รายการแรก` : ''}${bad ? ' · โหลดบางส่วนไม่สำเร็จ' : ''}${ks.includes('monster') && loading() ? ' · กำลังโหลดมอน' : ''}`;
       $('.lk-list').innerHTML = res.slice(0, top).map((x, i) => `<button data-i="${i}" ${x.key === cur ? 'aria-current="true"' : ''}><b>${esc(x.name)}</b><small>${esc([kind === 'all' && (KN[x.kind] || (x.key.startsWith('camp:') ? KN.camp : KN.rule)), x.kind ? x.sub : x.note || CATN[x.cat]].filter(Boolean).join(' · '))}</small></button>`).join('') || `<p>ไม่พบ "${esc(q.value.trim())}"${kind !== 'all' ? ` ใน${KN[kind]}` : ''}</p>${kind !== 'all' && s ? '<button class="btn" data-kind="all">ค้นทุกประเภท</button>' : ''}`;
       if (s && !N) { cur = null; pane(null); }
       if (s && res[0] && wide() && score(res[0], s) >= 4) { cur = res[0].key; pane(res[0]); find.querySelector('[data-i="0"]')?.setAttribute('aria-current', 'true'); }

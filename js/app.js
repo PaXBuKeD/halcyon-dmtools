@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=23';
-import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=23';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=23';
-import { npcNames, TIERS } from './screen.js?v=23';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=23';
-import { regionPool, generate, swap } from './random.js?v=23';
-import { runPage, rosterOf, rowNames } from './run.js?v=23';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=24';
+import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=24';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=24';
+import { npcNames, TIERS } from './screen.js?v=24';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=24';
+import { regionPool, generate, swap } from './random.js?v=24';
+import { runPage, rosterOf, rowNames } from './run.js?v=24';
 import { ready, call } from './shell.js?v=9';
-import { lookupPages, items as loadItems } from './lookup.js?v=23';
-import { rich, inline, castHtml } from './rich.js?v=23';
+import { lookupPages, items as loadItems } from './lookup.js?v=24';
+import { rich, inline, castHtml } from './rich.js?v=24';
 
 {
 const $ = s => document.querySelector(s);
@@ -47,7 +47,7 @@ addEventListener('hashchange', () => { const v = location.hash.slice(1).replace(
 document.addEventListener('click', e => {
   const c = e.target.closest('[data-copy]'); if (!c) return;
   const el = document.getElementById(c.dataset.copy); if (!el) return;
-  navigator.clipboard?.writeText(el.textContent).then(() => { const o = c.textContent; c.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => c.textContent = o, 1200); }).catch(() => {});
+  navigator.clipboard?.writeText(el.textContent).then(() => { const o = c._label ||= c.textContent; c.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { c.textContent = o; delete c._label; }, 1200); }).catch(() => {});
 });
 
 /* ---------- โหลดข้อมูล ---------- */

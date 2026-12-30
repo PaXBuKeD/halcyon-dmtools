@@ -1,8 +1,8 @@
 // หน้าคุมมอน: Stat ท่า และของที่ใช้ไปแล้วของมอนแต่ละตัว พร้อมคำสั่ง Avrae ที่ใส่เป้าให้แล้ว
 // Init และ HP อยู่ใน Avrae หน้านี้ไม่เก็บซ้ำ
-import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=23';
-import { rich, inline } from './rich.js?v=23';
-import { actionsOf, clean, tidy } from './avrae.js?v=23';
+import { esc, strip, entriesText, crStr, acText, hpOf, hpOdd, typeOf, sizeOf, speedText, sensesText, langText, listJoin, condImm, mod, sgn, ABIL, pbOf } from './render.js?v=24';
+import { rich, inline } from './rich.js?v=24';
+import { actionsOf, clean, tidy } from './avrae.js?v=24';
 
 const q = s => `"${clean(s)}"`, CONDS = ['Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious'];
 const arr = x => x == null ? [] : Array.isArray(x) ? x : [x];
@@ -124,7 +124,7 @@ export function runPage({ box, ls, monster, srcOf, pcs, addPc, delPc }) {
   }
   const put = async (t, b, use) => { try { await navigator.clipboard.writeText(t); } catch { const x = document.createElement('textarea'); x.value = t; document.body.append(x); x.select(); document.execCommand('copy'); x.remove(); }
     if (use) { const c = cur(); c.used[use[0]] = Math.min(use[1], (c.used[use[0]] || 0) + (use[2] || 1)); save(); }
-    const o = b.textContent, i = b.dataset.cp; if (use) draw(); const e = i != null ? box.querySelector(`[data-cp="${i}"]`) || b : b; e.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { if (e.isConnected) e.textContent = o; }, 1200); };
+    const o = b._label || b.textContent, i = b.dataset.cp; if (use) draw(); const e = i != null ? box.querySelector(`[data-cp="${i}"]`) || b : b; e._label = o; e.textContent = 'คัดลอกแล้ว ✓'; setTimeout(() => { if (e.isConnected) { e.textContent = o; delete e._label; } }, 1200); };
   box.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset, c = cur();
     if (d.cp != null) return void put(cmds[+d.cp], b, uses[+d.cp]);

@@ -36,6 +36,7 @@ const refocus = (box, fn) => { const a = document.activeElement, k = a && box.co
 const VIEWS = { enc: 'Encounter Builder', rand: 'สุ่ม Encounter', run: 'คุมมอน', find: 'ค้นหารวม', rules: 'กฎด่วน 2024', camp: 'กฎแคมเปญ', roll: 'สุ่มรางวัล ชื่อ และเต๋า', src: 'แหล่งข้อมูลมอน' };
 const opened = new Set();
 function show(v) {
+  $$('dialog[open]').forEach(d => d.close()); // กดย้อนกลับบนมือถือ หน้าต่างต้องไม่ค้างทับหน้าอื่น
   $('#vt').textContent = VIEWS[v]; document.title = VIEWS[v] + ' · Halcyon DM';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   if (history.replaceState) history.replaceState(null, '', '#' + v); dispatchEvent(new Event('dm-view')); // ให้เมนูรู้ว่าอยู่หน้าไหน

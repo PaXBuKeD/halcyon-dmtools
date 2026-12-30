@@ -277,7 +277,7 @@ document.addEventListener('click', e => {
 
 if (await gate(app, 'สมุดบันทึก DM')) {
   try {
-    await load(); addEventListener('hashchange', route); route(); setInterval(sync, 45000); document.addEventListener('visibilitychange', sync);
+    await load(); addEventListener('hashchange', () => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); route(); }); route(); setInterval(sync, 45000); document.addEventListener('visibilitychange', sync);
     const show = () => { if ($('fm')) form.world(); else if ($('list')) list(); else if (!here) route(); else if (!$('add-t')?.value && document.activeElement?.tagName !== 'TEXTAREA') { const y = scrollY; page(all.get(here.ref) || here); scrollTo(0, y); } };
     loadWorld().then(show); loadPeople(show);
   } catch (e) { app.innerHTML = '<h1>สมุดบันทึก DM</h1><p class="err" role="alert"></p><button data-site="reload">โหลดหน้าใหม่</button>'; app.querySelector('.err').textContent = e.code === 'network' ? e.message : say(e); }

@@ -60,7 +60,7 @@ async function boot() {
     for (const s of [...offSources, ...brews]) srcName[s.id] = s.name;
     renderSrcLists();
     await loadSelected();
-  } catch (e) { status('โหลดข้อมูลไม่สำเร็จ: ' + e.message + ' (ลองรีเฟรชหน้า)'); console.error(e); }
+  } catch (e) { status('โหลดข้อมูลไม่สำเร็จ: ' + e.message + ' (ลองรีเฟรชหน้า)'); loading = false; renderEnc(); console.error(e); }
 }
 function selected() {
   const sel = ls.get('src', null);
@@ -68,12 +68,14 @@ function selected() {
   const br = brews.filter(s => !sel?.brew || sel.brew.includes(s.id));
   return [...off, ...br];
 }
+let loading = true; // ยังโหลดมอนไม่ครบ: ห้ามบอกว่าไม่มีมอน และห้ามให้คำสั่ง Avrae ที่ขาดมอน
 async function loadSelected() {
+  loading = true; renderEnc();
   const list = selected();
   await B.add(list, (i, n, s) => status(`กำลังโหลด ${s.name} (${i + 1}/${n})…`, 10 + 85 * i / n));
   const want = new Set(list.map(s => s.id));
   B.list = B.list.filter(m => want.has(m._from));
-  byKey = new Map(B.list.map(m => [keyOf(m), m]));
+  byKey = new Map(B.list.map(m => [keyOf(m), m])); loading = false;
   const types = [...new Set(B.list.map(baseType).filter(Boolean))].sort();
   $('#ftype').innerHTML = '<option value="">ทุกประเภท</option>' + types.map(t => `<option>${esc(t)}</option>`).join('');
   const srcs = [...new Set(B.list.map(m => m._from))];
@@ -81,7 +83,7 @@ async function loadSelected() {
     srcs.map(s => `<option value="${esc(s)}">${esc(srcName[s] || s)}</option>`).join('');
   status(`พร้อมใช้งาน · มอน ${fmt(B.list.length)} ตัว จาก ${srcs.length} แหล่ง${B.failed.length ? ` · โหลดไม่ได้ ${B.failed.length} เล่ม: ${B.failed.slice(0, 3).join(', ')}${B.failed.length > 3 ? '…' : ''} ลองรีเฟรชหน้า` : ''}${noBrew ? ' · โหลดรายชื่อ Homebrew ไม่ได้ ลองรีเฟรชหน้า' : ''}`, 100);
   setTimeout(() => $('#bar').style.width = '0', 800);
-  renderList(); renderEnc(); renderRandPanel(); run.ready(); if (opened.has('find')) look.find();
+  renderList(); renderEnc(); renderRandPanel(); run.ready(); if (opened.has('find')) look.find(); if (rState.wait) { rState.wait = false; $('#rGo').click(); }
 }
 
 /* ---------- แหล่งข้อมูล ---------- */
@@ -200,7 +202,7 @@ function renderEnc() {
   const names = rowNames(state.enc, byKey);
   const rows = state.enc.map((e, i) => {
     const m = byKey.get(e.key);
-    if (!m) return `<div class="erow"><span></span><div class="muted">${esc(e.key.split('|')[0])} (ไม่อยู่ในแหล่งที่โหลด)</div><span></span><button data-erm="${i}">✕</button></div>`;
+    if (!m) return `<div class="erow"><span></span><div class="muted">${esc(e.key.split('|')[0])} ${loading ? 'กำลังโหลด…' : '(ไม่อยู่ในแหล่งที่โหลด)'}</div><span></span><button data-erm="${i}">✕</button></div>`;
     return `<div class="erow"><input type="number" min="1" max="25" value="${e.count}" data-e="${i}" data-f="count" aria-label="จำนวน">
       <div><input type="text" value="${esc(e.name)}" placeholder="${esc(e.name ? m.name : names[i])}" data-e="${i}" data-f="name" aria-label="ชื่อใน Avrae">
       <div class="row muted" style="margin-top:4px"><span>CR ${esc(crStr(m))} · ${fmt(xpOf(m) * e.count)} XP</span>
@@ -236,6 +238,7 @@ function renderAvrae() {
     blocks.push({ title: `${e.count}× ${names[i]}`, lines: r.lines });
   }
   if (!state.enc.length) { $('#avrae').innerHTML = ''; return; }
+  if (loading && state.enc.some(e => !byKey.has(e.key))) { $('#avrae').innerHTML = '<h3>คำสั่ง Avrae</h3><p class="muted">กำลังโหลดข้อมูลมอน คำสั่งจะขึ้นเมื่อโหลดเสร็จ</p>'; return; }
   let html = '<h3>คำสั่ง Avrae</h3>';
   let id = 0;
   if ($('#optMulti').checked) {
@@ -303,6 +306,7 @@ $('#rGo').onclick = () => {
 };
 function renderRandOut(reg) {
   const L = rState.last;
+  if (!L && loading) { rState.wait = true; $('#rOut').innerHTML = '<h2>ผลสุ่ม</h2><p class="muted" role="status">กำลังโหลดข้อมูลมอน โหลดเสร็จแล้วจะสุ่มให้เอง</p>'; return; }
   if (!L) { $('#rOut').innerHTML = '<h2>ผลสุ่ม</h2><p class="warn">ไม่มีมอนที่เข้าเงื่อนไข ลองปลดตัวกรองประเภท เพิ่มภูมิประเทศในตั้งค่าถิ่น หรือเปิด Homebrew เพิ่มที่หน้าแหล่งข้อมูล</p>'; return; }
   const { res, scene, diff } = L; const names = ['Low', 'Moderate', 'High'];
   const { bud } = partyInfo();

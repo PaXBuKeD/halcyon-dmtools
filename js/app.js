@@ -123,7 +123,7 @@ function calc() {
   const bud = [0, 0, 0]; let chars = 0, maxLv = 0;
   for (const p of state.party) { const b = BUDGET[p.level]; for (let i = 0; i < 3; i++) bud[i] += b[i] * p.count; chars += p.count; maxLv = Math.max(maxLv, p.level); }
   let total = 0, creatures = 0; const warn = [];
-  for (const e of state.enc) { const m = byKey.get(e.key); if (!m) continue; total += xpOf(m) * e.count; creatures += e.count; if (!xpOf(m)) warn.push(`${m.name} มี CR ${crStr(m)} ไม่มีค่า XP ในตาราง จึงนับเป็น 0 XP`); if (hpOdd(m)) warn.push(`${m.name} HP คือ "${hpOdd(m)}" ในคำสั่งใส่ไว้ ${hpOf(m)} แก้เลขหลัง -hp ก่อนวาง`); if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
+  for (const e of state.enc) { const m = byKey.get(e.key); if (!m) { if (!loading) warn.push(`XP และคำสั่ง Avrae ไม่รวม ${e.key.split('|')[0]} เพราะเล่มของมอนตัวนี้ปิดอยู่หรือโหลดไม่ได้ เปิดได้ที่หน้าแหล่งข้อมูลมอน`); continue; } total += xpOf(m) * e.count; creatures += e.count; if (!xpOf(m)) warn.push(`${m.name} มี CR ${crStr(m)} ไม่มีค่า XP ในตาราง จึงนับเป็น 0 XP`); if (hpOdd(m)) warn.push(`${m.name} HP คือ "${hpOdd(m)}" ในคำสั่งใส่ไว้ ${hpOf(m)} แก้เลขหลัง -hp ก่อนวาง`); if (crNum(m) > maxLv) warn.push(`${m.name} มี CR ${crStr(m)} สูงกว่า Level ของปาร์ตี้ อาจทำ Damage ครั้งเดียวจนล้มได้`); }
   if (chars && creatures > chars * 2) warn.push('มอนมากกว่า 2 ตัวต่อ Character ควรใช้มอนที่ล้มง่าย โดยเฉพาะปาร์ตี้ Level 1–2');
   $('#partySum').textContent = `${chars} Character`;
   $('#xpTotal').textContent = fmt(total) + ' XP';

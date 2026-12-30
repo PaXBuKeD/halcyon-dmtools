@@ -9,7 +9,6 @@ const CACHE_DAYS = 7;
 /* ---------- แคช ---------- */
 let dbp = null;
 function idb() {
-  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   if (!dbp) dbp = new Promise(res => {
     try {
       const r = indexedDB.open('halcyon-dmtools', 1);

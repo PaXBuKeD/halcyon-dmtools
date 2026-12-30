@@ -1,13 +1,13 @@
-import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=25';
-import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=25';
-import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=25';
-import { npcNames, TIERS } from './screen.js?v=25';
-import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=25';
-import { regionPool, generate, swap } from './random.js?v=25';
-import { runPage, rosterOf, rowNames } from './run.js?v=25';
-import { ready, call } from './shell.js?v=9';
-import { lookupPages, items as loadItems } from './lookup.js?v=25';
-import { rich, inline, castHtml } from './rich.js?v=25';
+import { Bestiary, officialSources, brewSources, getJSON, clearCache, SRC, ERA_2024 } from './data.js?v=26';
+import { nameHit, esc, strip, entriesText, crStr, crNum, xpOf, pbOf, acText, hpOf, hpOdd, hpFormula, typeOf, baseType, sizeOf, speedText, initMod, mod, sgn, ABIL, BUDGET, listJoin, condImm, sensesText, langText, acOf, alignText, lairXp } from './render.js?v=26';
+import { buildCommands, chunkMultiline, rollDice } from './avrae.js?v=26';
+import { npcNames, TIERS } from './screen.js?v=26';
+import { REGIONS, ENVS, ENV_TH, SITUATIONS, TIMES, WEATHER } from './regions.js?v=26';
+import { regionPool, generate, swap } from './random.js?v=26';
+import { runPage, rosterOf, rowNames } from './run.js?v=26';
+import { ready, call } from './shell.js?v=10';
+import { lookupPages, items as loadItems } from './lookup.js?v=26';
+import { rich, inline, castHtml } from './rich.js?v=26';
 
 {
 const $ = s => document.querySelector(s);

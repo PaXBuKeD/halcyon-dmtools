@@ -1,5 +1,5 @@
 // บันทึก Rebuild ที่ DM ตรวจใน Ticket แล้ว: นับสิทธิ์เดือนนี้ แก้การ์ดกับทะเบียน และให้ Tally โพสต์ ไม่เขียน Sheet (manualRebuild ใน worker/worker.js ของ halcyon-desk)
-import { esc, stash, unstash, relogin } from '../js/shell.js?v=9';
+import { esc, stash, unstash, relogin } from '../js/shell.js?v=10';
 const D03 = 'https://app.notion.com/p/429924cae7f881a99acef210f9908815', sum = t => (String(t).match(/\d+/g) || []).reduce((n, x) => n + +x, 0);
 const day = t => new Date(t).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'Asia/Bangkok' });
 export async function manual(app, load, still, me, desk) {

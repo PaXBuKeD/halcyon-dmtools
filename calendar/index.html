@@ -84,7 +84,7 @@ textarea{width:100%;min-height:260px;font-size:14px;line-height:1.5}
   </div>
 </main>
 <script type="module">
-import { call, ready, stash, unstash, relogin } from '../js/shell.js?v=9';
+import { call, ready, stash, unstash, relogin } from '../js/shell.js?v=10';
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -96,9 +96,10 @@ const pad=n=>String(n).padStart(2,'0');
 const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const now=()=>new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Bangkok'})); // วันนี้ตามเวลาไทย แม้เปิดจากต่างประเทศ
 const ls={get:k=>{try{return localStorage.getItem(k)||''}catch(e){return''}},set:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
 
-let wk=monday(new Date()),dms=[],slots={},me=ls.get('dmcal-me'),picking=false,user=null,dm=false,busy=0,reqId=0,got=''; // got = สัปดาห์ที่โหลดมาแล้ว ยังไม่โหลดห้ามกดลง เพราะการบันทึกส่งทั้งสัปดาห์ จะไปลบวันที่ลงไว้เดิม
+let wk=monday(now()),dms=[],slots={},me=ls.get('dmcal-me'),picking=false,user=null,dm=false,busy=0,reqId=0,got=''; // got = สัปดาห์ที่โหลดมาแล้ว ยังไม่โหลดห้ามกดลง เพราะการบันทึกส่งทั้งสัปดาห์ จะไปลบวันที่ลงไว้เดิม
 
 const days=()=>[...Array(7)].map((_,i)=>addD(wk,i));
 const avail=(id,dk,s)=>(slots[id]?.[dk]||[]).includes(s);
@@ -109,7 +110,7 @@ function rangeText(){const a=wk,b=addD(wk,6);return a.getDate()+(a.getMonth()!==
 function render(){
   const f=document.activeElement?.matches?.('.tg')?document.activeElement.dataset:null; // วาดใหม่แล้วโฟกัสต้องอยู่ที่ช่วงเดิม
   $('range').textContent=rangeText();
-  const tk=key(new Date()),edit=dm&&dms.some(d=>d.id===me);
+  const tk=key(now()),edit=dm&&dms.some(d=>d.id===me);
   $('days').innerHTML=days().map(d=>{const dk=key(d);
     return `<article class="day${dk===tk?' now':''}"><h2>${DN[d.getDay()]} ${d.getDate()}<small>${MN[d.getMonth()]}</small></h2>`+
     SL.map(([s,l])=>{const w=who(dk,s),n=w.length,h=n>=3?'h3':n===2?'h2':n===1?'h1':'',on=edit&&avail(me,dk,s);
@@ -203,7 +204,7 @@ $('days').addEventListener('click',e=>{const b=e.target.closest('.tg');if(b)togg
 $('who').addEventListener('change',e=>{const id=e.target.value;if(!id)return;picking=false;say('กำลังบันทึก…');post({act:'me',id},'จำชื่อไว้กับบัญชี Discord แล้ว')});
 $('meEdit').onclick=()=>{picking=true;render();$('who').focus()};
 // เติมจากสัปดาห์ก่อนโดยไม่ลบช่วงที่ลงไว้แล้ว และข้ามวันที่ผ่านมาแล้ว
-$('copyWeek').onclick=async()=>{const to=key(wk),id=me,tk=key(new Date());$('copyWeek').disabled=true;say('กำลังอ่านสัปดาห์ก่อน…');
+$('copyWeek').onclick=async()=>{const to=key(wk),id=me,tk=key(now());$('copyWeek').disabled=true;say('กำลังอ่านสัปดาห์ก่อน…');
   try{const r=await call('/calendar?week='+key(addD(wk,-7)));if(to!==key(wk)||id!==me||got!==to)return;
     const was=r.slots?.[id]||{},cur={...(slots[id]||{})},ops=[];let n=0;
     for(const d of days()){const dk=key(d),old=was[key(addD(d,-7))]||[];if(dk<tk||!old.length)continue;
@@ -214,7 +215,7 @@ $('copyWeek').onclick=async()=>{const to=key(wk),id=me,tk=key(new Date());$('cop
 const go=w=>{wk=w;slots={};got='';render();load()};
 $('prev').onclick=()=>go(addD(wk,-7));
 $('next').onclick=()=>go(addD(wk,7));
-$('today').onclick=()=>go(monday(new Date()));
+$('today').onclick=()=>go(monday(now()));
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('disc').value);$('copied').textContent='คัดลอกแล้ว'}catch(_){$('disc').select();$('copied').textContent='เลือกข้อความให้แล้ว กด Ctrl+C / ⌘C'}};
 
 $('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('newName').value.trim();if(!n)return;
